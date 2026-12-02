@@ -300,6 +300,7 @@ private struct DashboardTab: View {
       Section(tr("위젯 배치", "Widget layout")) {
         LayoutEditor(store: store)
       }
+      ClockSection(store: store)
       UsageSection()
       WeatherSection()
       WebPageSection(store: store)
