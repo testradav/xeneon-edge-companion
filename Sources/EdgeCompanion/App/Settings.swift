@@ -23,6 +23,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   case discord
   /// Spotify's current track with artwork and playback controls.
   case spotify
+  /// Stock, index, currency and crypto prices (symbols in `AppSettings.stockSymbols`).
+  case stocks
   /// Indoor temperature read through a user-selected Apple Home shortcut.
   case homeTemperature
   /// One full-height terminal, at least two columns wide.
@@ -221,6 +223,8 @@ struct AppSettings: Codable, Equatable {
   var discordClientID = ""
   /// The user's own Spotify app for the optional Web API link (PKCE, no secret); tokens are in the keychain.
   var spotifyClientID = ""
+  /// Yahoo Finance symbols shown by the stocks widget, in order.
+  var stockSymbols = ["^GSPC", "^IXIC", "AAPL", "MSFT", "NVDA"]
   /// Show each Mac notification banner across the dashboard for a moment.
   var notificationsEnabled = false
   /// Media widget files by slot id (uuidString).
@@ -288,6 +292,7 @@ struct AppSettings: Codable, Equatable {
     weatherUnit = v(.weatherUnit, weatherUnit)
     discordClientID = v(.discordClientID, discordClientID)
     spotifyClientID = v(.spotifyClientID, spotifyClientID)
+    stockSymbols = StockSymbols.clean(v(.stockSymbols, stockSymbols))
     notificationsEnabled = v(.notificationsEnabled, notificationsEnabled)
     mediaItems = v(.mediaItems, mediaItems)
     photoAlbums = v(.photoAlbums, photoAlbums)

@@ -34,6 +34,10 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   Spotify app (Web API), the slider follows the active Spotify Connect device, and it adds a
   device picker, library browsing (playlists, albums, Liked Songs, recently played) and
   shuffle and repeat.
+- A stocks widget: price, change and the day's line for up to 24 stocks, indices, currencies or
+  cryptocurrencies, set as Yahoo Finance symbols in Settings → Dashboard → Stocks widget. A few
+  symbols show as large tiles, more as a list, and more than fit on further pages. No account or
+  key is needed; prices may be delayed.
 - A web page widget showing any address you set, with logins kept between launches.
 - Photo and video widgets (as many as you like): a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume. Or an album or
@@ -199,6 +203,10 @@ MonitorControl.
   Spotify Web API is used only once you connect your own Spotify app: sign-in uses PKCE through
   a one-shot listener on 127.0.0.1:47823, tokens are kept in the login keychain, and playback
   state is polled every 30 s only while a Spotify widget is on screen.
+- The stocks widget sends the symbols you set to Yahoo Finance's public chart endpoint, without an
+  account or cookies: every minute while a market is open and every 15 minutes otherwise, only while the
+  widget is on screen, plus once when you apply new symbols in Settings. The endpoint is
+  undocumented and could change.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
   to it. Disconnect removes the entry.
 - Without the Codex CLI, the newest Codex session log is read for its `rate_limits` record only.

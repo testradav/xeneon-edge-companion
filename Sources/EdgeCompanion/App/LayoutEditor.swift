@@ -325,6 +325,7 @@ extension WidgetKind {
     case .weather: return "cloud.sun.fill"
     case .discord: return "headphones"
     case .spotify: return "music.note"
+    case .stocks: return "chart.line.uptrend.xyaxis"
     case .homeTemperature: return "thermometer.medium"
     case .web: return "globe"
     case .media: return "photo.on.rectangle.angled"

@@ -19,6 +19,7 @@ struct TelemetryWidget: View {
     case .system: SystemWidget(id: slotID, system: hub.system, cpu: hub.cpu).retaining(.system).retaining(.cpu)
     case .weather: EmptyView()
     case .terminal, .clock, .launcher, .aiUsage, .timer, .volume, .sleep, .discord, .spotify, .homeTemperature, .web, .media, .spacer: EmptyView()
+    case .stocks: EmptyView()
     }
   }
 }
