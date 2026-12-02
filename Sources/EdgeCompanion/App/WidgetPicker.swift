@@ -6,6 +6,9 @@ struct WidgetPicker: View {
   /// Whether the page has room for a widget.
   let fits: (WidgetKind) -> Bool
   let add: (WidgetKind) -> Void
+  /// How many new pages it takes to add several widgets at once.
+  let newPages: ([WidgetKind]) -> Int
+  let addAll: ([WidgetKind]) -> Void
 
   private enum Shelf: Hashable {
     case all
@@ -106,10 +109,7 @@ struct WidgetPicker: View {
               }
             }
           } header: {
-            Text(section.family.title)
-              .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-              .padding(.horizontal, 8).padding(.top, 10).padding(.bottom, 2)
-              .accessibilityAddTraits(.isHeader)
+            header(section.family)
           }
         }
       }
@@ -118,6 +118,31 @@ struct WidgetPicker: View {
     .id(shelf)   // a family starts at its top
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .overlay { if sections.isEmpty { ContentUnavailableView.search(text: query) } }
+  }
+
+  /// The family's name and a button adding all its widgets. A search lists only some of them, so
+  /// there is no button then.
+  private func header(_ family: WidgetFamily) -> some View {
+    HStack {
+      Text(family.title)
+        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+        .accessibilityAddTraits(.isHeader)
+      Spacer()
+      if query.isEmpty, family.kinds.count > 1 {
+        let pages = newPages(family.kinds)
+        if pages > 0 {
+          Text(pages == 1 ? tr("새 페이지에", "On a new page") : tr("새 페이지 \(pages)개에", "On \(pages) new pages"))
+            .font(.caption).foregroundStyle(.secondary)
+        }
+        Button(tr("\(family.kinds.count)개 모두 추가", "Add all \(family.kinds.count)")) {
+          addAll(family.kinds)
+          dismiss()
+        }
+        .controlSize(.small)
+        .accessibilityLabel(tr("\(family.title) 위젯 모두 추가", "Add all \(family.title) widgets"))
+      }
+    }
+    .padding(.horizontal, 8).padding(.top, 10).padding(.bottom, 2)
   }
 }
 
