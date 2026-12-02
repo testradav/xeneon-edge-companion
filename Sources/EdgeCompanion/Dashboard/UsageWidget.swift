@@ -63,9 +63,9 @@ enum AIService {
 
   var tint: Color {
     switch self {
-    case .claude: return Color(red: 0.87, green: 0.50, blue: 0.36)
-    case .codex: return Color(red: 0.55, green: 0.74, blue: 0.99)
-    case .grok: return Color(red: 0.80, green: 0.83, blue: 0.90)
+    case .claude: return Theme.claude
+    case .codex: return Theme.codex
+    case .grok: return Theme.grok
     }
   }
 
