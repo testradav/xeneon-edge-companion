@@ -6,6 +6,8 @@ import SwiftUI
 struct LayoutEditor: View {
   @ObservedObject var store: SettingsStore
   @State private var pageIndex = 0
+  /// Whether the list of widgets to add is open.
+  @State private var picking = false
   /// The widget whose size and settings are shown.
   @Binding var selected: UUID?
   /// The tile being dragged. It clears by itself when the drag ends or is interrupted.
@@ -39,13 +41,10 @@ struct LayoutEditor: View {
           .font(.caption).foregroundStyle(.secondary)
       }
 
-      Menu(tr("위젯 추가", "Add widget")) {
-        ForEach(WidgetKind.allCases.filter(\.isAvailable)) { kind in
-          Button(kind.title) { add(kind) }
-            .disabled(startingSize(kind) == nil)
+      Button(tr("위젯 추가…", "Add widget…")) { picking = true }
+        .sheet(isPresented: $picking) {
+          WidgetPicker(fits: { startingSize($0) != nil }, add: add)
         }
-      }
-      .fixedSize()
     }
     .onChange(of: pages.count) { _, count in pageIndex = min(pageIndex, max(count - 1, 0)) }
     // Removing a media widget frees its copied file.
