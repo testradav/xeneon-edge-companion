@@ -117,6 +117,24 @@ public enum GridLayout {
     return place(0, 0) ? placements : nil
   }
 
+  /// The place in the list that puts the widget at `index` closest to a spot on the grid, given as
+  /// the column and row of its top-left corner; between cells they are fractions. Of places equally
+  /// close, the one nearest to where the widget is now, so going back there changes nothing.
+  public static func index(moving index: Int, of sizes: [WidgetSize], toColumn column: Double, row: Double) -> Int {
+    var rest = sizes
+    let moved = rest.remove(at: index)
+    var best = (index: index, distance: Double.infinity)
+    for candidate in sizes.indices.sorted(by: { abs($0 - index) < abs($1 - index) }) {
+      var order = rest
+      order.insert(moved, at: candidate)
+      guard let p = pack(order)?.first(where: { $0.index == candidate }) else { continue }
+      let dx = Double(p.column) - column, dy = Double(p.row) - row
+      let distance = dx * dx + dy * dy
+      if distance < best.distance - 1e-9 { best = (candidate, distance) }
+    }
+    return best.index
+  }
+
   /// Splits a list into consecutive runs that each fit one page.
   public static func paginate(_ sizes: [WidgetSize]) -> [Range<Int>] {
     var pages: [Range<Int>] = []
