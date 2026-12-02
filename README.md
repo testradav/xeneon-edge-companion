@@ -135,9 +135,10 @@ display mode, applies color presets and opens Settings.
   order and page, or removing it. Small widgets grow to 2×2 meanwhile. Tap Done, or hold again, to turn
   it back. Text is typed on the Mac's keyboard after touching the field. On the dashboard a shorter long
   press right-clicks when the finger lifts.
-- Settings → Dashboard → Widget layout: drag tiles to reorder them, click a tile to change its
-  width and height, move it to another page or remove it. The settings below the layout are those
-  of the tile you clicked, and change only that widget. Removing a widget removes its settings. "Empty space" tiles can be used for gaps.
+- Settings → Dashboard → Widget layout: drag tiles to reorder them (the others make
+  room as you drag), click a tile to change its width and height, move it to another page or remove
+  it. The settings below the layout are those of the tile you clicked, and change only that widget.
+  Removing a widget removes its settings. "Empty space" tiles can be used for gaps.
   Sizes, widgets and pages without enough room are disabled.
 - Web page widget: click its tile in the widget layout and set the address and zoom. "Open"
   shows the same page in a window on the main display, for signing in with a keyboard; all web
