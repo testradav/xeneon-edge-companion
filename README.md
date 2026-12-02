@@ -48,7 +48,8 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - A calendar widget: what's coming up in the next two weeks and a month with each day's events,
   from the accounts in the Mac's Calendar app (iCloud, Google, Exchange and others). Tap a day for
   its events, tap an event to open Calendar. Calendars can be left out in the widget's settings.
-- A web page widget showing any address you set, with logins kept between launches.
+- A web page widget showing any address you set, with logins kept between launches. A large value
+  that a page keeps saving again is written to disk at most once a minute.
 - Photo and video widgets: a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume. Or an album or
   folder from Apple Photos, iCloud photos and shared albums included, as a slideshow; tap for the
