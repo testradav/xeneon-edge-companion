@@ -48,8 +48,7 @@ enum MediaLibrary {
     panel.allowedContentTypes = [.image, .movie]
     panel.allowsMultipleSelection = false
     panel.message = tr("사진, GIF 또는 영상을 골라 주세요", "Choose a photo, GIF or video")
-    NSApp.activate(ignoringOtherApps: true)
-    guard panel.runModal() == .OK, let source = panel.url else { return }
+    guard panel.runOnMainDisplay() == .OK, let source = panel.url else { return }
     do {
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
       let name = "\(slotID.uuidString)-\(UUID().uuidString.prefix(8)).\(source.pathExtension.lowercased())"
