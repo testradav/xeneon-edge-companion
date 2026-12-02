@@ -36,6 +36,10 @@ enum Permissions {
     open("x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")
   }
 
+  static func openCalendarSettings() {
+    open("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
+  }
+
   private static func open(_ url: String) {
     if let u = URL(string: url) { NSWorkspace.shared.open(u) }
   }

@@ -20,6 +20,7 @@ struct TelemetryWidget: View {
     case .weather: EmptyView()
     case .terminal, .clock, .launcher, .aiUsage, .timer, .volume, .sleep, .discord, .spotify, .homeTemperature, .web, .media, .spacer: EmptyView()
     case .stocks: EmptyView()
+    case .calendar: EmptyView()
     }
   }
 }
