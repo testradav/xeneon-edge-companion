@@ -36,6 +36,12 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   /// A photo, GIF or video on loop (file in `AppSettings.mediaItems`), or a Photos album as a
   /// slideshow (`AppSettings.photoAlbums`).
   case media
+  /// The whole machine in one widget.
+  case monitor
+  /// Every temperature zone, chip clocks, energy use, and what the battery reports.
+  case temperatures, chipClocks, energy, batteryDetail
+  /// Memory pressure and swap, volumes and SSD health, ping and link, busiest apps, a list of checks.
+  case memoryPressure, storage, networkQuality, activity, diagnostics
   /// An empty cell for spacing.
   case spacer
   var id: String { rawValue }
@@ -48,6 +54,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   var usesOptions: Bool {
     switch self {
     case .clock, .weather, .stocks, .calendar, .web, .terminal, .launcher: return true
+    case .monitor, .temperatures, .chipClocks, .energy, .memoryPressure, .storage, .networkQuality, .activity, .batteryDetail, .diagnostics: return true
     default: return false
     }
   }
@@ -62,6 +69,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case .weather: return .wide
     case .spotify: return .wide
     case .calendar: return .wide
+    case .monitor: return WidgetSize(columns: 4, rows: 2)
+    case .temperatures, .chipClocks, .energy, .memoryPressure, .storage, .networkQuality, .activity, .batteryDetail, .diagnostics: return .wide
     default: return .small
     }
   }
@@ -98,6 +107,11 @@ struct WidgetOptions: Codable, Equatable {
   /// The terminal's own tmux session, see `TmuxSessionName`.
   var terminalSession = TmuxSessionName.first
   var launcherItems = Self.defaultLauncherItems
+  /// The limits of a monitor and what it does when one is crossed.
+  var alarms = AlarmSettings()
+  /// What the network quality widget pings; nothing until the user picks something.
+  var pingTarget = PingTarget.off
+  var activitySort = ActivitySort.cpu
 
   private static let defaultLauncherItems = [
     LauncherItem(title: "Finder", target: "com.apple.finder"),
@@ -125,6 +139,9 @@ struct WidgetOptions: Codable, Equatable {
     terminalUseTmux = v(.terminalUseTmux, terminalUseTmux)
     terminalSession = v(.terminalSession, terminalSession)
     launcherItems = v(.launcherItems, launcherItems)
+    alarms = v(.alarms, alarms)
+    pingTarget = v(.pingTarget, pingTarget)
+    activitySort = v(.activitySort, activitySort)
   }
 }
 

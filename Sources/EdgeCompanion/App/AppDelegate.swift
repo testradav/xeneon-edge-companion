@@ -100,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     WebWidgetModel.keep(placed)
     TimerModel.keep(placed)
     CalendarModel.keep(placed)
+    AlarmCenter.shared.update(for: s)
     settingsWindow?.title = tr("EdgeCompanion 설정", "EdgeCompanion Settings")
     reconfigureInputGuards()
     BannerWatcher.shared.setEnabled(s.notificationsEnabled && s.dashboardEnabled && Permissions.canPostEvents)

@@ -29,6 +29,11 @@ struct DashboardView: View {
     GeometryReader { geo in
       pages(s, width: geo.size.width)
     }
+    .overlay {
+      AlarmBanner(visible: s.pages.indices.contains(page) ? s.pages[page].slots : s.pages.last?.slots ?? []) { id in
+        if let target = s.pages.firstIndex(where: { $0.slots.contains { $0.id == id } }) { go(to: target, count: s.pages.count) }
+      }
+    }
     .overlay { SpotifyOverlay() }
     .overlay { NotificationOverlay() }
     .background(ThemeBackground(palette: ThemeStore.shared.palette))
@@ -122,6 +127,7 @@ struct PageGrid: View {
             .frame(width: floor(frame.width), height: floor(frame.height))
             .clipped()
             .overlay { if slot.kind != .spacer { CardEdge(frame: Theme.cardFrame).equatable() } }
+            .overlay { if !slot.kind.alarmMetrics.isEmpty { AlarmEdge(slotID: slot.id) } }
             // Turned over, the widget stays in place behind its settings, so it keeps its state.
             .modifier(CardSide(angle: turned ? 180 : 0))
             .allowsHitTesting(!turned)
@@ -185,6 +191,16 @@ struct WidgetHost: View {
     case .calendar: CalendarWidget(id: slot.id, size: slot.size, hidden: slot.options.hiddenCalendars, model: .of(slot.id))
     case .web: WebWidget(address: slot.options.webURL, zoom: slot.options.webZoom, web: .of(slot.id))
     case .media: MediaWidget(slotID: slot.id)
+    case .monitor: MonitorWidget(slot: slot)
+    case .temperatures: TemperaturesWidget(slot: slot)
+    case .chipClocks: ChipClocksWidget(slot: slot)
+    case .energy: EnergyWidget(slot: slot)
+    case .memoryPressure: MemoryPressureWidget(slot: slot)
+    case .storage: StorageWidget(slot: slot)
+    case .networkQuality: NetworkQualityWidget(slot: slot)
+    case .activity: ActivityWidget(slot: slot)
+    case .batteryDetail: BatteryDetailWidget(slot: slot)
+    case .diagnostics: DiagnosticsWidget(slot: slot)
     case .spacer: Color.clear
     default: TelemetryWidget(kind: slot.kind, slotID: slot.id)
     }
