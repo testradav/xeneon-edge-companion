@@ -1,14 +1,17 @@
 import EdgeCore
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// Visual editor for dashboard pages: a scaled preview of the Edge where widgets can be dragged to
 /// reorder, tapped to resize or move between pages, and added or removed.
 struct LayoutEditor: View {
   @ObservedObject var store: SettingsStore
   @State private var pageIndex = 0
+  /// Whether the list of widgets to add is open.
+  @State private var picking = false
   /// The widget whose size and settings are shown.
   @Binding var selected: UUID?
+  /// The tile being dragged. It clears by itself when the drag ends or is interrupted.
+  @GestureState private var drag: TileDrag?
 
   private var pages: [DashboardPage] { store.settings.pages }
   private var page: DashboardPage? { pages.indices.contains(pageIndex) ? pages[pageIndex] : nil }
@@ -38,13 +41,10 @@ struct LayoutEditor: View {
           .font(.caption).foregroundStyle(.secondary)
       }
 
-      Menu(tr("위젯 추가", "Add widget")) {
-        ForEach(WidgetKind.allCases.filter(\.isAvailable)) { kind in
-          Button(kind.title) { add(kind) }
-            .disabled(startingSize(kind) == nil)
+      Button(tr("위젯 추가…", "Add widget…")) { picking = true }
+        .sheet(isPresented: $picking) {
+          WidgetPicker(fits: { startingSize($0) != nil }, add: add)
         }
-      }
-      .fixedSize()
     }
     .onChange(of: pages.count) { _, count in pageIndex = min(pageIndex, max(count - 1, 0)) }
     // Removing a media widget frees its copied file.
@@ -75,16 +75,92 @@ struct LayoutEditor: View {
             .offset(x: inset + frame.minX, y: inset + frame.minY)
         }
         if let page {
-          ForEach(GridLayout.pack(page.slots.map(\.size)) ?? [], id: \.index) { p in
-            let frame = cells.frame(p)
-            tile(page.slots[p.index])
-              .background(RoundedRectangle(cornerRadius: 6).fill(Color.black))   // hides the cell outlines
+          let tiles = Self.arrange(page.slots, drag: drag, cells: cells)
+          if let drag, let target = tiles.first(where: { $0.slot.id == drag.id }) {
+            let frame = cells.frame(target.placement)
+            RoundedRectangle(cornerRadius: 6)
+              .fill(Color.accentColor.opacity(0.18))
+              .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
               .frame(width: frame.width, height: frame.height)
               .offset(x: inset + frame.minX, y: inset + frame.minY)
           }
+          // Identified by widget: the drag belongs to the tile, whatever place it has by now.
+          ForEach(tiles, id: \.slot.id) { t in
+            let frame = cells.frame(t.placement)
+            let origin = t.lifted ?? frame.origin
+            tile(t.slot)
+              .background(RoundedRectangle(cornerRadius: 6).fill(Color.black))   // hides the cell outlines
+              .frame(width: frame.width, height: frame.height)
+              .shadow(color: .black.opacity(t.lifted == nil ? 0 : 0.6), radius: 8, y: 3)
+              .opacity(t.lifted == nil ? 1 : 0.9)
+              .gesture(dragGesture(t.slot.id, cells: cells))
+              .offset(x: inset + origin.x, y: inset + origin.y)
+              // The others slide out of the way and a dropped tile into place; a held one keeps to the pointer.
+              .animation(t.lifted == nil ? .snappy(duration: 0.22) : nil, value: Spot(placement: t.placement, lifted: t.lifted != nil))
+              .zIndex(t.lifted == nil ? 0 : 1)
+          }
         }
       }
+      .coordinateSpace(.named(Self.previewSpace))
     }
+  }
+
+  // MARK: Dragging
+
+  private static let previewSpace = "layout preview"
+
+  private struct TileDrag: Equatable {
+    let id: UUID
+    let translation: CGSize
+  }
+
+  private struct Tile {
+    let slot: WidgetSlot
+    let placement: EdgeCore.GridLayout.Placement
+    /// Where the pointer holds the tile.
+    var lifted: CGPoint?
+  }
+
+  private struct Spot: Equatable {
+    let placement: EdgeCore.GridLayout.Placement
+    let lifted: Bool
+  }
+
+  /// The tiles as they would be if the dragged one were dropped now. Always worked out from the saved
+  /// order, so dragging back to the start restores it.
+  private static func arrange(_ slots: [WidgetSlot], drag: TileDrag?, cells: EdgeCore.GridLayout.Cells) -> [Tile] {
+    guard let drag, let target = dropIndex(slots, drag: drag, cells: cells) else {
+      return (EdgeCore.GridLayout.pack(slots.map(\.size)) ?? []).map { Tile(slot: slots[$0.index], placement: $0) }
+    }
+    var order = slots
+    order.insert(order.remove(at: target.from), at: target.to)
+    return (EdgeCore.GridLayout.pack(order.map(\.size)) ?? []).map {
+      Tile(slot: order[$0.index], placement: $0, lifted: order[$0.index].id == drag.id ? target.origin : nil)
+    }
+  }
+
+  /// The dragged tile's place in the order now and after a drop, and its corner under the pointer.
+  private static func dropIndex(_ slots: [WidgetSlot], drag: TileDrag, cells: EdgeCore.GridLayout.Cells) -> (from: Int, to: Int, origin: CGPoint)? {
+    let sizes = slots.map(\.size)
+    guard let from = slots.firstIndex(where: { $0.id == drag.id }),
+          let placement = EdgeCore.GridLayout.pack(sizes)?.first(where: { $0.index == from }) else { return nil }
+    let frame = cells.frame(placement)
+    let origin = CGPoint(x: frame.minX + drag.translation.width, y: frame.minY + drag.translation.height)
+    let next = cells.frame(column: 1, row: 1).origin   // one cell and gap each way
+    guard next.x > 0, next.y > 0 else { return nil }
+    let to = EdgeCore.GridLayout.index(moving: from, of: sizes, toColumn: origin.x / next.x, row: origin.y / next.y)
+    return (from, to, origin)
+  }
+
+  /// Measured in the preview, which stays put while the tile moves. The dashboard changes on the drop,
+  /// so its terminals and web pages don't follow every step.
+  private func dragGesture(_ id: UUID, cells: EdgeCore.GridLayout.Cells) -> some Gesture {
+    DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.previewSpace))
+      .updating($drag) { value, drag, _ in drag = TileDrag(id: id, translation: value.translation) }
+      .onEnded { value in
+        guard let page, let target = Self.dropIndex(page.slots, drag: TileDrag(id: id, translation: value.translation), cells: cells) else { return }
+        store.settings.reorderWidget(id, to: target.to)
+      }
   }
 
   private func tile(_ slot: WidgetSlot) -> some View {
@@ -100,15 +176,6 @@ struct LayoutEditor: View {
     .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 1.5))
     .contentShape(Rectangle())
     .onTapGesture { selected = isSelected ? nil : slot.id }
-    .onDrag { NSItemProvider(object: slot.id.uuidString as NSString) }
-    .onDrop(of: [.text], isTargeted: nil) { providers in
-      guard let provider = providers.first else { return false }
-      _ = provider.loadObject(ofClass: NSString.self) { object, _ in
-        guard let text = object as? String, let dragged = UUID(uuidString: text) else { return }
-        DispatchQueue.main.async { move(dragged, before: slot.id) }
-      }
-      return true
-    }
   }
 
   // MARK: Selection
@@ -165,13 +232,6 @@ struct LayoutEditor: View {
 
   // MARK: Edits
 
-  private func updatePage(_ change: (inout DashboardPage) -> Void) {
-    guard pages.indices.contains(pageIndex) else { return }
-    var all = store.settings.pages
-    change(&all[pageIndex])
-    store.settings.pages = all
-  }
-
   /// The kind's usual size, or the widest smaller one this page still has room for.
   private func startingSize(_ kind: WidgetKind) -> WidgetSize? {
     guard let page else { return nil }
@@ -193,16 +253,6 @@ struct LayoutEditor: View {
 
   private func shift(_ id: UUID, by delta: Int) {
     store.settings.shiftWidget(id, by: delta)
-  }
-
-  private func move(_ dragged: UUID, before target: UUID) {
-    guard dragged != target else { return }
-    updatePage { page in
-      guard let from = page.slots.firstIndex(where: { $0.id == dragged }) else { return }
-      let slot = page.slots.remove(at: from)
-      let to = page.slots.firstIndex(where: { $0.id == target }) ?? page.slots.count
-      page.slots.insert(slot, at: to)
-    }
   }
 
   private func moveToPage(_ id: UUID, _ target: Int) {

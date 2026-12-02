@@ -328,6 +328,33 @@ import Testing
     #expect(GridLayout.pack(Array(repeating: .small, count: 17)) == nil)
   }
 
+  @Test func draggedWidgetTakesTheClosestPlace() {
+    let sizes = Array(repeating: WidgetSize.small, count: 6)   // columns 0–2, both rows
+    func index(_ from: Int, _ column: Double, _ row: Double) -> Int {
+      GridLayout.index(moving: from, of: sizes, toColumn: column, row: row)
+    }
+    #expect(index(0, 0, 0) == 0)
+    #expect(index(0, 0.4, 0.2) == 0)
+    #expect(index(0, 0.1, 0.9) == 1)
+    #expect(index(0, 1.2, -0.3) == 2)
+    #expect(index(5, 0.1, 0) == 0)
+    #expect(index(2, 7, 1) == 5)   // free cells: as far along as the packing allows
+  }
+
+  @Test func draggingPastAWiderWidgetChangesPlaces() {
+    let sizes = [size(4, 2), size(2, 2)]
+    #expect(GridLayout.index(moving: 1, of: sizes, toColumn: 2.5, row: 0) == 1)
+    #expect(GridLayout.index(moving: 1, of: sizes, toColumn: 1.5, row: 0) == 0)
+    #expect(GridLayout.index(moving: 0, of: sizes, toColumn: 1.5, row: 0) == 1)
+  }
+
+  @Test func draggingBackKeepsTheOrder() throws {
+    let sizes = [size(2, 1), .small, size(5, 2), .wide, .small]
+    for p in try #require(GridLayout.pack(sizes)) {
+      #expect(GridLayout.index(moving: p.index, of: sizes, toColumn: Double(p.column), row: Double(p.row)) == p.index)
+    }
+  }
+
   @Test func tallTakesWholeColumn() throws {
     let p = try #require(GridLayout.pack([.tall, .small, .small]))
     #expect(p[0] == P(index: 0, column: 0, row: 0, columns: 1, rows: 2))

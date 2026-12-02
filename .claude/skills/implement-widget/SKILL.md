@@ -74,6 +74,7 @@ Give that command a 600000 ms timeout; it waits up to 9 minutes. If it stops bec
    - any widget can be placed several times, each with its own settings. Move the widget's `AppSettings` fields into `WidgetOptions` (default plus lenient decode), add the kind to `WidgetKind.usesOptions`, pass `slot.options` in `WidgetHost`, and give models that hold state one instance per widget (see `WidgetInstances.swift`). Accounts and tokens stay shared. Compare with how `.stocks` does it
    - if it has settings, its section takes `@Binding var options: WidgetOptions`, next to `StocksSection(options:)` in `App/SettingsView.swift`
    - add the kind to `WidgetKind.hasOwnSettings` in `Dashboard/WidgetSettingsSide.swift` (an exhaustive switch), and if it has settings, to `WidgetOwnSettings` so they can be edited on the Edge
+   - give the kind a `family` and a one-line `summary` in `App/WidgetFamily.swift` (exhaustive switches); they list it under Add widget and make it searchable. Add a new `WidgetFamily` only if none fits. If the widget is the first of a family so far empty (News, Home), add that family to the lists in both READMEs
    - set `initialSize` (and `minimumSize` if it needs one), and make it look right at sizes up to 8 × 2
 5. `scripts/test.sh` passes.
 6. `${CLAUDE_SKILL_DIR}/scripts/combined.sh install <slug>` (600000 ms timeout). It checks that the build contains what is live and every widget the user has placed, backs up the settings, installs, and verifies. If it prints `STOP`, fix the cause or report it. Don't work around a check, and don't call `build-app.sh --install` yourself.
@@ -94,4 +95,4 @@ Then check it: `gh pr view <number> -R Seol-JY/xeneon-edge-companion --json file
 
 ## 5. Report
 
-Give the PR link, the `all-widgets` commit and build number now live, the test counts for both branches, how to add the widget (Settings → Dashboard → Widget layout → Add widget), any permission prompt to expect, and what hasn't been checked by eye. If one half failed, such as the PR, say so and say what is live.
+Give the PR link, the `all-widgets` commit and build number now live, the test counts for both branches, how to add the widget (Settings → Dashboard → Widget layout → Add widget…, and its family), any permission prompt to expect, and what hasn't been checked by eye. If one half failed, such as the PR, say so and say what is live.
