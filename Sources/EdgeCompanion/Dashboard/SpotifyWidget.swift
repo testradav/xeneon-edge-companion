@@ -111,7 +111,7 @@ private struct SpotifyPlayerView: View {
     GeometryReader { geo in
       let w = geo.size.width, h = geo.size.height
       Group {
-        // A 1×1 on a page with few columns is wide too, but too small for the side-by-side layout.
+        // Side by side needs the room as well as the shape.
         if w > h * 1.3, w >= 560 { wide(w: w, h: h) }
         else if h > w * 1.3 || h >= 480 { stacked(w: w, h: h) }
         else { compact(w: w, h: h) }
@@ -184,7 +184,7 @@ private struct SpotifyPlayerView: View {
       Spacer(minLength: 12)
       SpotifyProgress()
       Spacer(minLength: 12)
-      SpotifyTransport(main: 58)
+      SpotifyTransport(main: w < 300 ? 50 : 58)   // a 1×2 is too narrow for the larger buttons
       SpotifyVolumeControl(style: .bar)
         .padding(.top, 12)
       if SpotifyWebAPI.shared.isConnected {
