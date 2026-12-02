@@ -221,7 +221,7 @@ struct PhotoSlideshowView: View {
   var body: some View {
     GeometryReader { geo in
       ZStack {
-        Theme.card
+        CardSurface()
         if let frame = slideshow.frame {
           Image(nsImage: frame.image)
             .resizable()
@@ -242,11 +242,7 @@ struct PhotoSlideshowView: View {
       .onChange(of: album) { _, new in slideshow.configure(new, size: pixels(geo.size)) }
       .onChange(of: geo.size) { _, size in slideshow.configure(album, size: pixels(size)) }
     }
-    .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
-        .strokeBorder(Theme.cardBorder, lineWidth: 1)
-    )
+    .clipShape(Theme.cardShape)
     .contentShape(Rectangle())
     .onTapGesture { slideshow.advance() }
   }

@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import EdgeCore
 import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
@@ -93,12 +94,8 @@ struct MediaWidget: View {
     if let album = store.settings.photoAlbums[slotID.uuidString] {
       PhotoSlideshowView(album: album, slideshow: .of(slotID))
     } else if let item, FileManager.default.fileExists(atPath: MediaLibrary.url(for: item).path) {
-      MediaPlayerView(url: MediaLibrary.url(for: item), fill: item.fill, cornerRadius: Theme.cornerRadius)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
-        .overlay(
-          RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
-            .strokeBorder(Theme.cardBorder, lineWidth: 1)
-        )
+      MediaPlayerView(url: MediaLibrary.url(for: item), fill: item.fill, corners: Theme.cardFrame.corners)
+        .background(CardSurface())
     } else {
       WidgetCard {
         VStack(alignment: .leading, spacing: 10) {
@@ -116,12 +113,12 @@ struct MediaWidget: View {
 private struct MediaPlayerView: NSViewRepresentable {
   let url: URL
   let fill: Bool
-  let cornerRadius: CGFloat
+  let corners: CardFrame.Corners
 
   func makeNSView(context: Context) -> MediaPlayerNSView { MediaPlayerNSView() }
 
   func updateNSView(_ view: MediaPlayerNSView, context: Context) {
-    view.layer?.cornerRadius = cornerRadius
+    view.corners = corners
     view.show(url, fill: fill)
   }
 
@@ -133,7 +130,7 @@ private struct MediaPlayerView: NSViewRepresentable {
 /// Layer-backed player. Video plays muted with hardware decoding and rewinds at its end; animated
 /// images become a Core Animation keyframe animation, which the render server plays without waking
 /// the app. Everything pauses while the dashboard is hidden, and a tap pauses or resumes it.
-final class MediaPlayerNSView: NSView {
+final class MediaPlayerNSView: CardMaskedView {
   private var current: (url: URL, fill: Bool)?
   private var player: AVPlayer?
   private var endObserver: NSObjectProtocol?
@@ -146,9 +143,6 @@ final class MediaPlayerNSView: NSView {
 
   override init(frame: NSRect) {
     super.init(frame: frame)
-    wantsLayer = true
-    layer?.cornerCurve = .continuous
-    layer?.masksToBounds = true
     imageLayer.contentsGravity = .resizeAspectFill
     layer?.addSublayer(imageLayer)
     observer = NotificationCenter.default.addObserver(forName: .edgeDashboardSuspensionChanged, object: nil, queue: .main) { [weak self] _ in
