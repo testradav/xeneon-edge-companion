@@ -59,6 +59,7 @@ extension WidgetKind {
     case .sensors: return .monitors
     case .battery: return .monitors
     case .system: return .monitors
+    case .monitor, .temperatures, .chipClocks, .energy, .memoryPressure, .storage, .networkQuality, .activity, .batteryDetail, .diagnostics: return .monitors
     case .clock: return .time
     case .timer: return .time
     case .calendar: return .time
@@ -103,6 +104,16 @@ extension WidgetKind {
     case .aiUsage: return tr("Claude Code, Codex, Grok 사용 한도", "Claude Code, Codex and Grok usage limits")
     case .launcher: return tr("앱, 웹사이트, 명령 실행", "Opens apps, websites and commands")
     case .sleep: return tr("Mac을 깨어 있게 하거나 잠재우기", "Keeps the Mac awake or puts it to sleep")
+    case .monitor: return tr("CPU, GPU, 메모리, 온도, 전력, 디스크, 네트워크를 한 위젯에, 경보 포함", "CPU, GPU, memory, heat, power, disk and network in one, with alarms")
+    case .temperatures: return tr("코어, GPU, SSD, 배터리, 케이스 등 모든 온도와 경보", "Every zone: cores, GPU, SSD, battery, case; with alarms")
+    case .chipClocks: return tr("성능·효율 코어와 GPU의 실제 클럭", "Live clocks of the CPU clusters and the GPU")
+    case .energy: return tr("어댑터, 배터리, GPU, 앱별 전력", "Watts from the adapter, battery, GPU and each app")
+    case .memoryPressure: return tr("압박, 스왑, 압축률, 메모리를 많이 쓰는 앱", "Pressure, swap, compression and the biggest apps")
+    case .storage: return tr("볼륨, 초당 작업, 지연, SSD 수명과 SMART", "Volumes, operations, latency, SSD wear and SMART")
+    case .networkQuality: return tr("핑, 지터, 패킷 손실, Wi-Fi 신호, 링크 속도", "Ping, jitter, packet loss, Wi-Fi signal, link speed")
+    case .activity: return tr("앱별 CPU, 메모리, 디스크, 전력", "Each app's CPU, memory, disk and power")
+    case .batteryDetail: return tr("전압, 전류, 용량, 사이클, 어댑터", "Voltage, current, capacity, cycles and adapter")
+    case .diagnostics: return tr("모든 점검 항목과 충돌·패닉 보고", "Every check against its limit, crashes and panics")
     case .spacer: return tr("위젯 사이의 빈 칸", "A gap between widgets")
     }
   }
