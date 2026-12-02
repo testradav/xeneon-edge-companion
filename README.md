@@ -152,14 +152,6 @@ display mode, applies color presets and opens Settings.
 - "Add widget…" lists the widgets by family: Monitors, Time & date, Weather, Photos & video, Music &
   sound, Web pages, Social, Finance, Developer, Mac controls and Layout. Pick a family, or search all
   of them by name or by what a widget shows.
-- Monitors: the settings on a widget's back, or below its tile in the widget layout, have a warning and a critical limit
-  for each reading, how long it has to stay past the limit, the sound and the banner. Coloured marks
-  on the gauges and dashed lines in the charts show the limits. Tap a flashing widget to silence it
-  until its level changes. Limits of CPU load, GPU load, system power, disk latency and single apps start
-  switched off. They are checked while the dashboard is visible, for the widgets on every page.
-  Readings a Mac doesn't report show "—" or are left out; on macOS 27 the chip no longer reports the
-  power of its CPU, Neural Engine and memory.
-- Network quality widget: it pings nothing until you pick the router or the internet (1.1.1.1).
 - Web page widget: click its tile in the widget layout and set the address and zoom. "Open"
   shows the same page in a window on the main display, for signing in with a keyboard; all web
   page widgets share its cookies. Links that leave the page show a home button on the widget.
@@ -182,6 +174,14 @@ display mode, applies color presets and opens Settings.
   application on the developer portal, adds `http://localhost` to its OAuth2 redirects, pastes its
   Client ID and Client Secret, and approves the prompt in Discord. Once linked, the second widget
   page shows and changes Discord’s microphone and output devices.
+- Monitors: the settings on a widget's back, or below its tile in the widget layout, have a warning and a critical limit
+  for each reading, how long it has to stay past the limit, the sound and the banner. Coloured marks
+  on the gauges and dashed lines in the charts show the limits. Tap a flashing widget to silence it
+  until its level changes. Limits of CPU load, GPU load, system power, disk latency and single apps start
+  switched off. They are checked while the dashboard is visible, for the widgets on every page.
+  Readings a Mac doesn't report show "—" or are left out; on macOS 27 the chip no longer reports the
+  power of its CPU, Neural Engine and memory.
+- Network quality widget: it pings nothing until you pick the router or the internet (1.1.1.1).
 - Terminal widget: its height fills both rows; set its width (2–8 columns) and font size by clicking its tile in the widget layout. The session stays alive when switching pages.
 - Notifications on the Edge: turn on Settings → Dashboard → Notifications. Only banners macOS
   actually shows are picked up, so Focus, apps with banners off and the "Show previews" setting
