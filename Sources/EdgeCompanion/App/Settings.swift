@@ -438,6 +438,18 @@ extension AppSettings {
     return slot.id
   }
 
+  /// Adds one widget of each kind at its usual size, see `GridLayout.spread`; new pages go last.
+  /// Returns the first widget.
+  mutating func addWidgets(_ kinds: [WidgetKind], toPage page: Int) -> UUID? {
+    let spread = GridLayout.spread(kinds.map(\.initialSize), onto: pages[page].slots.map(\.size))
+    var ids = kinds[spread.here].map { addWidget($0, size: $0.initialSize, toPage: page) }
+    for run in spread.newPages {
+      pages.append(DashboardPage(slots: []))
+      ids += kinds[run].map { addWidget($0, size: $0.initialSize, toPage: pages.count - 1) }
+    }
+    return ids.first
+  }
+
   mutating func resizeWidget(_ id: UUID, to size: WidgetSize) {
     guard let at = location(of: id) else { return }
     pages[at.page].slots[at.slot].size = size

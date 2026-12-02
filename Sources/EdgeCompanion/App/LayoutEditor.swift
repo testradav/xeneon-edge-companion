@@ -43,7 +43,7 @@ struct LayoutEditor: View {
 
       Button(tr("위젯 추가…", "Add widget…")) { picking = true }
         .sheet(isPresented: $picking) {
-          WidgetPicker(fits: { startingSize($0) != nil }, add: add)
+          WidgetPicker(fits: { startingSize($0) != nil }, add: add, newPages: newPages, addAll: addAll)
         }
     }
     .onChange(of: pages.count) { _, count in pageIndex = min(pageIndex, max(count - 1, 0)) }
@@ -244,6 +244,17 @@ struct LayoutEditor: View {
   private func add(_ kind: WidgetKind) {
     guard let size = startingSize(kind) else { return }
     selected = store.settings.addWidget(kind, size: size, toPage: pageIndex)
+  }
+
+  /// How many pages adding all of `kinds` would create.
+  private func newPages(_ kinds: [WidgetKind]) -> Int {
+    guard let page else { return 0 }
+    return EdgeCore.GridLayout.spread(kinds.map(\.initialSize), onto: page.slots.map(\.size)).newPages.count
+  }
+
+  private func addAll(_ kinds: [WidgetKind]) {
+    guard page != nil else { return }
+    selected = store.settings.addWidgets(kinds, toPage: pageIndex)
   }
 
   private func remove(_ id: UUID) {
