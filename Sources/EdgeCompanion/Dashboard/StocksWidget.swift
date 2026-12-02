@@ -211,6 +211,8 @@ private struct StockLine: View {
   let tint: Color
 
   var body: some View {
+    // Read here rather than in the canvas, so a theme change redraws it.
+    let ink = Theme.ink
     Canvas { context, size in
       guard let chart else { return }
       // Keeps the strokes inside the canvas at the extremes.
@@ -218,7 +220,7 @@ private struct StockLine: View {
       var reference = Path()
       reference.move(to: CGPoint(x: 0, y: y(chart.reference)))
       reference.addLine(to: CGPoint(x: size.width, y: y(chart.reference)))
-      context.stroke(reference, with: .color(.white.opacity(0.2)), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
+      context.stroke(reference, with: .color(ink.opacity(0.2)), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
 
       let points = chart.line.map { CGPoint(x: $0.x * size.width, y: y($0.y)) }
       guard let first = points.first, let last = points.last else { return }
