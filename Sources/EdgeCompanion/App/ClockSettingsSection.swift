@@ -64,19 +64,19 @@ struct ClockSection: View {
   }
 
   /// "Region/City" identifiers grouped by region; the rest are old abbreviations.
-  private static let regions: [(name: String, zones: [String])] = {
+  static let regions: [(name: String, zones: [String])] = {
     let zones = TimeZone.knownTimeZoneIdentifiers.filter { $0.contains("/") }
     return Dictionary(grouping: zones) { String($0.prefix { $0 != "/" }) }
       .map { (name: $0.key, zones: $0.value.sorted()) }
       .sorted { $0.name < $1.name }
   }()
 
-  private static func menuTitle(_ id: String) -> String {
+  static func menuTitle(_ id: String) -> String {
     id.drop { $0 != "/" }.dropFirst().replacingOccurrences(of: "_", with: " ")
   }
 }
 
-private extension ClockStyle {
+extension ClockStyle {
   var title: String {
     switch self {
     case .digital: return tr("디지털", "Digital")
@@ -87,7 +87,7 @@ private extension ClockStyle {
   }
 }
 
-private extension ClockDetail {
+extension ClockDetail {
   var title: String {
     switch self {
     case .week: return tr("주차", "Week number")

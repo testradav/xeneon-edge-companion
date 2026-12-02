@@ -72,7 +72,7 @@ struct WeatherSection: View {
     query = ""
   }
 
-  private static func label(_ place: WeatherPlace) -> String {
+  static func label(_ place: WeatherPlace) -> String {
     place.region.isEmpty ? place.name : "\(place.name) · \(place.region)"
   }
 }
