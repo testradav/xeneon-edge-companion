@@ -25,7 +25,7 @@ final class ProcessReader: TelemetryReader {
   }()
 
   /// Rows kept per list: what the largest widget can show.
-  private static let limit = 12
+  private static let limit = 20
 
   init(model: ProcessModel) { self.model = model }
 

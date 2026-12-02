@@ -216,13 +216,13 @@ extension WidgetKind {
     case .ssdWear: return hub.storage.smart.map { Double($0.wear) }
     case .pingLatency: return PingProbe.of(options.pingTarget)?.history.latency
     case .packetLoss: return PingProbe.of(options.pingTarget)?.history.loss
-    case .wifiSignal: return hub.wifi.signal.map(Double.init)
+    case .wifiSignal: return hub.wifi.signal.map { Double($0) }
     // On the charger a low battery is on its way up.
-    case .batteryLevel: return hub.battery.isPluggedIn ? nil : hub.battery.percent.map(Double.init)
+    case .batteryLevel: return hub.battery.isPluggedIn ? nil : hub.battery.percent.map { Double($0) }
     case .batteryHealth: return hub.batteryPower.healthPercent
     case .appCPU: return hub.processes.byCPU.first.map { $0.cpu * 100 }
     case .appMemory: return hub.processes.byMemory.first.map { Double($0.memory) / 1e9 }
-    case .problemReports: return hub.reports.today.map(Double.init)
+    case .problemReports: return hub.reports.today.map { Double($0) }
     }
   }
 }
@@ -267,7 +267,7 @@ extension AlarmMetric {
     case .caseTemperature: return tr("케이스", "Case")
     case .thermalState: return tr("열", "Thermal")
     case .systemPower: return tr("전력", "Power")
-    case .diskFree: return tr("여유", "Free")
+    case .diskFree: return tr("디스크 여유", "Disk free")
     case .diskLatency: return tr("지연", "Latency")
     case .pingLatency: return tr("핑", "Ping")
     case .packetLoss: return tr("손실", "Loss")

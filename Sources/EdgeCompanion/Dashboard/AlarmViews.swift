@@ -30,7 +30,8 @@ private struct AlarmGlow: NSViewRepresentable {
   }
 
   final class GlowView: NSView {
-    private let glow = CAShapeLayer()
+    /// Ever narrower strokes, whose sum fades towards the middle of the card.
+    private let glow = (0 ..< 5).map { _ in CAShapeLayer() }
     private let line = CAShapeLayer()
     private var outline: ((CGRect) -> CGPath)?
     private var period: Double?
@@ -38,13 +39,12 @@ private struct AlarmGlow: NSViewRepresentable {
     override init(frame: NSRect) {
       super.init(frame: frame)
       wantsLayer = true
-      // The soft light inside the edge is a wide, faint stroke clipped to the card.
-      glow.fillColor = nil
-      glow.lineWidth = 18
-      line.fillColor = nil
-      line.lineWidth = 6
-      layer?.addSublayer(glow)
-      layer?.addSublayer(line)
+      // Strokes are centred on the edge and clipped to the card, so half their width shows.
+      for (i, stroke) in (glow + [line]).enumerated() {
+        stroke.fillColor = nil
+        stroke.lineWidth = CGFloat(26 - i * 4)
+        layer?.addSublayer(stroke)
+      }
       layer?.masksToBounds = true
     }
 
@@ -55,7 +55,7 @@ private struct AlarmGlow: NSViewRepresentable {
 
     func show(color: NSColor, period: Double?, outline: @escaping (CGRect) -> CGPath) {
       self.outline = outline
-      glow.strokeColor = color.withAlphaComponent(0.28).cgColor
+      for stroke in glow { stroke.strokeColor = color.withAlphaComponent(0.11).cgColor }
       line.strokeColor = color.cgColor
       needsLayout = true
       guard period != self.period || layer?.animation(forKey: "pulse") == nil else { return }
@@ -72,7 +72,7 @@ private struct AlarmGlow: NSViewRepresentable {
       let mask = CAShapeLayer()
       mask.path = path
       layer?.mask = mask
-      for sublayer in [glow, line] {
+      for sublayer in glow + [line] {
         sublayer.frame = bounds
         sublayer.path = path
       }

@@ -28,16 +28,16 @@ struct MemoryPressureWidget: View {
       } else if slot.size.columns == 1 {
         VStack(spacing: 14) {
           dial.frame(height: 190)
-          details.frame(height: 150)
+          details.frame(height: 160)
           pressureChart
         }
       } else {
         VStack(spacing: 14) {
           HStack(spacing: 18) {
-            dial.frame(width: 220)
+            dial.frame(width: 200)
             details
           }
-          .frame(height: 220)
+          .frame(height: 200)
           HStack(spacing: 12) {
             VStack(spacing: 12) {
               Panel { pressureChart }
@@ -77,17 +77,19 @@ struct MemoryPressureWidget: View {
   }
 
   private var details: some View {
-    VStack(alignment: .leading, spacing: 14) {
+    let isWide = slot.size.columns > 1
+    return VStack(alignment: .leading, spacing: 0) {
       swap
-      if slot.size.columns > 1 {
-        figures(0 ..< 3, size: 18)
-        figures(3 ..< 6, size: 18)
-      } else {
-        figures(0 ..< 2, size: 17)
-        figures(2 ..< 4, size: 17)
+      Spacer(minLength: 8)
+      figures(isWide ? 0 ..< 3 : 0 ..< 2, size: isWide ? 19 : 17)
+      Spacer(minLength: 8)
+      figures(isWide ? 3 ..< 6 : 2 ..< 4, size: isWide ? 19 : 17)
+      if slot.size.columns == 2, slot.size.rows == 1 {
+        Spacer(minLength: 8)
+        pressureChart.frame(height: 108)
       }
-      Spacer(minLength: 0)
     }
+    .padding(.bottom, 4)
   }
 
   private func figures(_ range: Range<Int>, size: CGFloat) -> some View {
@@ -141,24 +143,28 @@ struct StorageWidget: View {
   var body: some View {
     MonitorCard(slot: slot) { size in
       if slot.size == .small {
-        VStack(alignment: .leading, spacing: 14) {
-          volumes(limit: 2)
+        VStack(alignment: .leading, spacing: 12) {
+          volumes(limit: 1)
           figures([0, 1], size: 16)
           figures([4, 5], size: 16)
-          Spacer(minLength: 0)
+          operationsChart
         }
       } else if slot.size.rows == 1 {
         HStack(spacing: 20) {
           VStack(alignment: .leading, spacing: 14) {
             volumes(limit: 3)
-            Spacer(minLength: 0)
+            if slot.size.columns == 2 { operationsChart } else { Spacer(minLength: 0) }
           }
-          VStack(alignment: .leading, spacing: 18) {
+          VStack(alignment: .leading, spacing: 0) {
             figures([0, 1, 2], size: 18)
+            Spacer(minLength: 8)
             figures([3, 4, 5], size: 18)
+            Spacer(minLength: 8)
             figures([6, 7, 8], size: 18)
-            Spacer(minLength: 0)
+            Spacer(minLength: 8)
+            figures([9, 10], size: 18)
           }
+          .padding(.bottom, 4)
           if slot.size.columns > 2 { Panel { operationsChart } }
           if slot.size.columns > 3 { Panel { latencyChart } }
         }
@@ -181,7 +187,7 @@ struct StorageWidget: View {
                 figures([7, 8, 9, 10], size: 19)
               }
             }
-            .frame(height: 170)
+            .frame(height: 148)
           }
         }
       }
@@ -259,11 +265,11 @@ struct NetworkQualityWidget: View {
           VStack(alignment: .leading, spacing: 14) {
             if probe == nil { chooser.frame(maxHeight: .infinity) } else { pingFigures([0, 1, 2], size: 22); chart }
           }
-          VStack(alignment: .leading, spacing: 18) {
+          VStack(alignment: .leading, spacing: 16) {
             signal
-            linkFigures([1, 2, 3], size: 18)
-            linkFigures([4, 5, 0], size: 18)
-            Spacer(minLength: 0)
+            linkFigures([0, 2, 3], size: 18)
+            linkFigures([1, 4, 5], size: 18)
+            if slot.size.columns > 3 { Spacer(minLength: 0) } else { MonitorChart(slot: slot, part: .network) }
           }
           if slot.size.columns > 3 { Panel { MonitorChart(slot: slot, part: .network) } }
         }
@@ -332,7 +338,7 @@ struct NetworkQualityWidget: View {
              "No answer from the router. Check that EdgeCompanion is allowed in System Settings → Privacy & Security → Local Network.")
         : tr("응답이 없어요", "No answer"))
     } else {
-      let top = ChartScale.roundTop(max(history.samples.compactMap { $0 }.max() ?? 0, 5))
+      let top = ChartScale.roundTop(max(history.samples.compactMap { $0 }.max() ?? 0, 1))
       TrendChart(series: [TrendSeries(tr("핑", "Ping"), history.latency.map(Format.milliseconds) ?? "—", Theme.netIn, history.samples)],
                  scale: 0 ... top, axis: Format.milliseconds, marks: LimitMarks(slot, .pingLatency, scale: 0 ... top), showsLegend: false)
     }
@@ -354,7 +360,7 @@ struct NetworkQualityWidget: View {
       ForEach(which, id: \.self) { i in
         switch i {
         case 0:
-          let speed = network.interfaceType == .wifi ? wifi.linkRate.map { $0 * 1e6 } : network.linkSpeed.map(Double.init)
+          let speed = network.interfaceType == .wifi ? wifi.linkRate.map { $0 * 1e6 } : network.linkSpeed.map { Double($0) }
           Figure(label: tr("링크 속도", "Link speed"), value: network.isConnected ? speed.map(Format.linkSpeed) ?? "—" : "—", size: size)
         case 1: Figure(label: tr("패킷 ↓ ↑", "Packets ↓ ↑"), value: "\(Format.count(network.packetsInPerSecond)) · \(Format.count(network.packetsOutPerSecond))", unit: "/s", size: size)
         case 2: Figure(label: tr("오류", "Errors"), value: Format.count(Double(network.errors)), size: size)
@@ -363,9 +369,9 @@ struct NetworkQualityWidget: View {
           if let channel = wifi.channel {
             Figure(label: tr("채널", "Channel"), value: "\(channel)", unit: wifi.band ?? "", size: size)
           } else {
-            Figure(label: tr("부팅 후 받음", "Received since boot"), value: Format.bytes(Double(network.totalIn)), size: size)
+            Figure(label: tr("총 받음", "Total received"), value: Format.bytes(Double(network.totalIn)), size: size)
           }
-        default: Figure(label: tr("부팅 후 보냄", "Sent since boot"), value: Format.bytes(Double(network.totalOut)), size: size)
+        default: Figure(label: tr("총 보냄", "Total sent"), value: Format.bytes(Double(network.totalOut)), size: size)
         }
       }
     }
@@ -434,7 +440,7 @@ struct ActivityWidget: View {
                   .lineLimit(1)
                   .padding(.trailing, 8)
                   .frame(width: width, height: 25, alignment: .trailing)
-                  .background(alignment: .trailing) {
+                  .background(alignment: .leading) {
                     if column == sort, let first = list.first {
                       RoundedRectangle(cornerRadius: 5, style: .continuous).fill(color(sort).opacity(0.22))
                         .frame(width: max(width * Self.amount(app, sort) / max(Self.amount(first, sort), 0.000_001), 2))
@@ -516,9 +522,11 @@ struct DiagnosticsWidget: View {
   var body: some View {
     MonitorCard(slot: slot, detail: tr("가동 시간", "Up") + " " + Format.duration(ProcessInfo.processInfo.systemUptime)) { size in
       let metrics = slot.kind.alarmMetrics
-      let columns = slot.size.columns == 1 ? 1 : slot.size.columns < 5 ? 2 : 3
-      let summaryHeight: CGFloat = slot.size.rows == 1 ? 34 : 64
-      let rowHeight: CGFloat = slot.size.rows == 1 ? 27 : 40
+      let isTall = slot.size.rows == 2
+      let columns = slot.size.columns == 1 ? 1 : slot.size.columns == 2 ? (isTall ? 1 : 2) : slot.size.columns < 6 ? 2 : 3
+      let summaryHeight: CGFloat = isTall ? 60 : 34
+      let reportsHeight: CGFloat = !isTall ? 0 : slot.size.columns == 1 ? 228 : 122
+      let listHeight = size.height - summaryHeight - 10 - (isTall ? reportsHeight + 10 : 0)
       VStack(alignment: .leading, spacing: 10) {
         summary(metrics).frame(height: summaryHeight)
         // Problems come first, so a small widget leaves out only what is fine.
@@ -526,17 +534,20 @@ struct DiagnosticsWidget: View {
           let x = level(a.element), y = level(b.element)
           return x != y ? x > y : a.offset < b.offset
         }.map(\.element)
-        let perColumn = min((sorted.count + columns - 1) / columns, max(Int((size.height - summaryHeight - 10) / rowHeight), 1))
+        let perColumn = min((sorted.count + columns - 1) / columns, max(Int(listHeight / 25), 1))
+        let rowHeight = min(listHeight / CGFloat(perColumn), 52)
+        let showsLimits = size.width / CGFloat(columns) > 440
         HStack(alignment: .top, spacing: 26) {
           ForEach(0 ..< columns, id: \.self) { column in
             VStack(spacing: 0) {
-              ForEach(Array(sorted.dropFirst(column * perColumn).prefix(perColumn)), id: \.self) { row($0).frame(height: rowHeight) }
+              ForEach(Array(sorted.dropFirst(column * perColumn).prefix(perColumn)), id: \.self) { row($0, showsLimits: showsLimits).frame(height: rowHeight) }
             }
             .frame(maxWidth: .infinity)
           }
         }
-        if slot.size.rows == 2 {
-          Panel(title: tr("지난 7일의 문제 보고", "Problem reports, last 7 days")) { reports }
+        if isTall {
+          Spacer(minLength: 0)
+          Panel(title: tr("지난 7일의 문제 보고", "Problem reports, last 7 days")) { reports }.frame(height: reportsHeight)
         }
       }
     }
@@ -569,7 +580,7 @@ struct DiagnosticsWidget: View {
     }
   }
 
-  private func row(_ metric: AlarmMetric) -> some View {
+  private func row(_ metric: AlarmMetric, showsLimits: Bool) -> some View {
     let value = metric.reading(slot.options)
     let isWatched = slot.options.alarms.isOn && slot.options.alarms[metric].isOn
     let level = level(metric)
@@ -580,7 +591,13 @@ struct DiagnosticsWidget: View {
         .frame(width: 18)
       Text(metric.title).font(Theme.text(13.5, weight: .medium)).foregroundStyle(Theme.textSecondary).minimumScaleFactor(0.85)
       Spacer(minLength: 4)
-      Text(value.map(metric.format) ?? "—").font(Theme.number(13.5, weight: .semibold)).foregroundStyle(Theme.textPrimary).layoutPriority(1)
+      if showsLimits, isWatched {
+        let limit = slot.options.alarms[metric]
+        Text(metric.formatLimit(limit.warning) + "   " + metric.formatLimit(limit.critical))
+          .font(Theme.number(12.5, weight: .medium)).foregroundStyle(Theme.textTertiary)
+      }
+      Text(value.map(metric.format) ?? "—").font(Theme.number(13.5, weight: .semibold)).foregroundStyle(Theme.textPrimary)
+        .frame(minWidth: showsLimits ? 72 : 0, alignment: .trailing).layoutPriority(1)
     }
     .lineLimit(1)
   }

@@ -21,7 +21,7 @@ struct MonitorSettings: View {
     TouchGroup(title: tr("경보", "Alarms")) {
       TouchToggle(title: tr("한도를 넘으면 경보", "Alarm when a limit is crossed"), isOn: $options.alarms.isOn)
       if options.alarms.isOn {
-        TouchChoice(tr("넘은 채로 있어야 하는 시간", "After being over for"), options: AlarmSettings.delays.map { (AlarmSettings.title(ofDelay: $0), $0) },
+        TouchChoice(tr("넘은 채로 있어야 하는 시간", "Past the limit for"), options: AlarmSettings.delays.map { (AlarmSettings.title(ofDelay: $0), $0) },
                     selection: $options.alarms.delay)
         TouchToggle(title: tr("소리", "Sound"), isOn: $options.alarms.sound)
         TouchToggle(title: tr("다른 페이지를 볼 때 배너로 알림", "Banner while another page is showing"), isOn: $options.alarms.banner)

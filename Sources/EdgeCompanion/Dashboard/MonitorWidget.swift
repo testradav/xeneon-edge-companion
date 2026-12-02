@@ -145,10 +145,10 @@ struct MonitorDial: View {
       let watts = hub.sensors.systemPowerWatts
       let top = Self.powerTop(hub.sensors, hub.battery)
       Dial(value: watts.map { $0 / top }, text: watts.map { String(format: "%.0f", $0) } ?? "—", unit: watts == nil ? "" : "W", label: tr("전력", "Power"),
-           detail: tr("최대", "of") + String(format: " %.0f W", top), tint: Theme.heat,
+           detail: hub.battery.adapterWatts.map { tr("어댑터 \($0) W", "\($0) W adapter") }, tint: Theme.heat,
            marks: LimitMarks(slot, .systemPower, scale: 0 ... top), level: center.level(slot.id, .systemPower))
     case .storage:
-      let free = hub.disk.freeBytes.map(Double.init), total = hub.disk.totalBytes.map(Double.init) ?? 0
+      let free = hub.disk.freeBytes.map { Double($0) }, total = hub.disk.totalBytes.map { Double($0) } ?? 0
       let used = free.flatMap { total > 0 ? 1 - min($0 / total, 1) : nil }
       Dial(value: used, text: used.map { "\(Int(($0 * 100).rounded()))" } ?? "—", unit: used == nil ? "" : "%", label: tr("디스크", "Disk"),
            detail: free.map { Format.bytes($0) + tr(" 남음", " free") }, tint: Theme.disk,
@@ -163,9 +163,11 @@ struct MonitorDial: View {
                 marks: LimitMarks(slot, metric, scale: scale), level: AlarmCenter.shared.level(slot.id, metric))
   }
 
-  /// Round, and above both the adapter's rating and the highest reading.
+  /// What the adapter can give, or a round number above the highest reading where that is more.
   static func powerTop(_ sensors: SensorsModel, _ battery: BatteryModel) -> Double {
-    ChartScale.roundTop(max(Double(battery.adapterWatts ?? 0), sensors.powerHistory.max() ?? 0, 40))
+    let highest = sensors.powerHistory.max() ?? 0
+    if let rating = battery.adapterWatts.map({ Double($0) }), rating >= max(highest, 10) { return rating }
+    return ChartScale.roundTop(max(highest, 40))
   }
 
   /// The free-space limits seen from the other end, on a gauge of what is used.
@@ -200,7 +202,7 @@ struct MonitorChart: View {
         TrendSeries("CPU", hub.sensors.cpuTemperature.map { String(format: "%.0f°", $0) } ?? "—", Theme.cpu, hub.sensors.cpuTemperatureHistory),
         TrendSeries("GPU", hub.sensors.gpuTemperature.map { String(format: "%.0f°", $0) } ?? "—", Theme.gpu, hub.sensors.gpuTemperatureHistory),
       ], scale: MonitorDial.temperatureScale, axis: { String(format: "%.0f°", $0) },
-      marks: LimitMarks(slot, .cpuTemperature, scale: MonitorDial.temperatureScale), interval: 5)
+      marks: LimitMarks(slot, .cpuTemperature, scale: MonitorDial.temperatureScale), capacity: 60, interval: 5)
     case .network:
       let down = GraphScale.smoothed(hub.network.historyIn), up = GraphScale.smoothed(hub.network.historyOut)
       let top = ChartScale.roundTop(GraphScale.robustTop(down + up, floor: 50_000))
@@ -209,17 +211,17 @@ struct MonitorChart: View {
         TrendSeries("↑", Format.bytes(hub.network.bytesOutPerSecond, perSecond: true), Theme.netOut, up),
       ], scale: 0 ... top, axis: { Format.bytes($0, perSecond: true) }, interval: 1)
     case .disk:
-      let read = GraphScale.smoothed(hub.disk.historyRead), write = GraphScale.smoothed(hub.disk.historyWrite)
+      let read = Array(GraphScale.smoothed(hub.disk.historyRead).suffix(60)), write = Array(GraphScale.smoothed(hub.disk.historyWrite).suffix(60))
       let top = ChartScale.roundTop(GraphScale.robustTop(read + write, floor: 1_000_000))
       TrendChart(series: [
         TrendSeries(tr("읽기", "Read"), Format.bytes(hub.disk.readBytesPerSecond, perSecond: true), Theme.disk, read),
         TrendSeries(tr("쓰기", "Write"), Format.bytes(hub.disk.writeBytesPerSecond, perSecond: true), Theme.memory, write),
-      ], scale: 0 ... top, axis: { Format.bytes($0, perSecond: true) }, interval: 2)
+      ], scale: 0 ... top, axis: { Format.bytes($0, perSecond: true) }, capacity: 60, interval: 2)
     case .power:
       let top = MonitorDial.powerTop(hub.sensors, hub.battery)
       TrendChart(series: [
         TrendSeries(tr("시스템 전력", "System power"), hub.sensors.systemPowerWatts.map(Format.watts) ?? "—", Theme.heat, hub.sensors.powerHistory),
-      ], scale: 0 ... top, axis: Format.watts, marks: LimitMarks(slot, .systemPower, scale: 0 ... top), interval: 5)
+      ], scale: 0 ... top, axis: Format.axisWatts, marks: LimitMarks(slot, .systemPower, scale: 0 ... top), capacity: 60, interval: 5)
     }
   }
 }
@@ -237,7 +239,7 @@ private struct MonitorVitals: View {
       Meter(label: tr("메모리 압박", "Memory pressure"), text: shortage.map(Format.percent) ?? "—", value: shortage, tint: Theme.memory,
             marks: LimitMarks(slot, .memoryPressure, scale: 0 ... 100), level: center.level(slot.id, .memoryPressure))
       Spacer(minLength: 4)
-      let free = hub.disk.freeBytes.map(Double.init), total = hub.disk.totalBytes.map(Double.init) ?? 0
+      let free = hub.disk.freeBytes.map { Double($0) }, total = hub.disk.totalBytes.map { Double($0) } ?? 0
       Meter(label: tr("디스크", "Disk"), text: free.map { Format.bytes($0) + tr(" 남음", " free") } ?? "—",
             value: free.flatMap { total > 0 ? 1 - min($0 / total, 1) : nil }, tint: Theme.disk,
             marks: MonitorDial.usedMarks(slot), level: center.level(slot.id, .diskFree))

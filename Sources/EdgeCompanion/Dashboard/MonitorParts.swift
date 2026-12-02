@@ -22,7 +22,11 @@ struct MonitorCard<Content: View>: View {
       VStack(alignment: .leading, spacing: 10) {
         HStack(spacing: 8) {
           Image(systemName: slot.kind.symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.textTertiary)
-          Text(slot.kind.title).font(Theme.text(14, weight: .semibold)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+          // Beside an alarm on a narrow card the symbol has to do when the name doesn't fit.
+          ViewThatFits(in: .horizontal) {
+            Text(slot.kind.title).font(Theme.text(14, weight: .semibold)).foregroundStyle(Theme.textSecondary).fixedSize()
+            Color.clear.frame(width: 1, height: 1)
+          }
           if let detail, slot.size.columns > 1 {
             Text(detail).font(Theme.number(12.5, weight: .medium)).foregroundStyle(Theme.textTertiary).lineLimit(1)
           }
@@ -133,6 +137,7 @@ struct Dial: View {
     GeometryReader { geo in
       let d = min(geo.size.width, geo.size.height)
       ZStack {
+        if level != .normal { Circle().fill(level.color.opacity(0.16)).frame(width: d * 0.68, height: d * 0.68) }
         face(diameter: d)
         VStack(spacing: 0) {
           HStack(alignment: .firstTextBaseline, spacing: 1) {
@@ -142,13 +147,13 @@ struct Dial: View {
           .lineLimit(1)
           .minimumScaleFactor(0.6)
           if let detail {
-            Text(detail).font(Theme.number(max(d * 0.088, 11), weight: .medium)).foregroundStyle(Theme.textTertiary).lineLimit(1).minimumScaleFactor(0.7)
+            Text(detail).font(Theme.number(min(max(d * 0.088, 11), 15), weight: .medium)).foregroundStyle(Theme.textTertiary).lineLimit(1).minimumScaleFactor(0.7)
           }
         }
         .frame(width: d * 0.62)
         HStack(spacing: 3) {
-          if level != .normal { Image(systemName: level.symbol).font(.system(size: max(d * 0.08, 10), weight: .bold)).foregroundStyle(level.color) }
-          Text(label).font(Theme.text(max(d * 0.1, 12), weight: .semibold)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+          if level != .normal { Image(systemName: level.symbol).font(.system(size: min(max(d * 0.08, 10), 14), weight: .bold)).foregroundStyle(level.color) }
+          Text(label).font(Theme.text(min(max(d * 0.1, 12), 16), weight: .semibold)).foregroundStyle(Theme.textSecondary).lineLimit(1)
         }
         .fixedSize()
         .offset(y: d * 0.40)
@@ -252,14 +257,21 @@ struct TrendChart: View {
     let label = Theme.textTertiary
     let span = Self.span(Double(capacity) * interval)
     return Canvas { ctx, size in
-      let bottom = size.height - 14
-      guard bottom > 10 else { return }
+      let top: CGFloat = 6, bottom = size.height - 15
+      guard bottom - top > 10 else { return }
       let length = max(scale.upperBound - scale.lowerBound, 0.0001)
-      func y(_ v: Double) -> CGFloat { bottom - CGFloat(min(max((v - scale.lowerBound) / length, 0), 1)) * (bottom - 2) }
-      func horizontal(_ y: CGFloat) -> Path {
-        Path { $0.move(to: CGPoint(x: 0, y: y)); $0.addLine(to: CGPoint(x: size.width, y: y)) }
-      }
+      func y(_ v: Double) -> CGFloat { bottom - CGFloat(min(max((v - scale.lowerBound) / length, 0), 1)) * (bottom - top) }
       let steps = bottom > 90 ? 4 : 2
+      // The axis has its own column, so no line ever runs through a number.
+      let labels = [steps, steps / 2, 0].map { i in
+        let v = scale.lowerBound + length * Double(i) / Double(steps)
+        return (text: ctx.resolve(Text(axis(v)).font(font).foregroundColor(label)), y: y(v))
+      }
+      let left = (labels.map { $0.text.measure(in: size).width }.max() ?? 0).rounded(.up) + 7
+      for l in labels { ctx.draw(l.text, at: CGPoint(x: left - 7, y: l.y), anchor: .trailing) }
+      func horizontal(_ y: CGFloat) -> Path {
+        Path { $0.move(to: CGPoint(x: left, y: y)); $0.addLine(to: CGPoint(x: size.width, y: y)) }
+      }
       for i in 0 ... steps {
         let v = scale.lowerBound + length * Double(i) / Double(steps)
         ctx.stroke(horizontal(y(v).rounded() + 0.5), with: .color(ink.opacity(i == 0 ? 0.18 : 0.07)), lineWidth: 1)
@@ -269,7 +281,7 @@ struct TrendChart: View {
           ctx.stroke(horizontal(y(scale.lowerBound + length * fraction)), with: .color(color.opacity(0.65)), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
         }
       }
-      let step = size.width / CGFloat(max(capacity - 1, 1))
+      let step = (size.width - left) / CGFloat(max(capacity - 1, 1))
       for (index, s) in series.enumerated() {
         var line = Path(), fill = Path()
         var run: [CGPoint] = []
@@ -300,12 +312,7 @@ struct TrendChart: View {
         }
         ctx.stroke(line, with: .color(s.color), style: StrokeStyle(lineWidth: 1.75, lineJoin: .round))
       }
-      // The axis goes over the lines, at the left where the oldest samples are.
-      for i in [steps, steps / 2] {
-        let v = scale.lowerBound + length * Double(i) / Double(steps)
-        ctx.draw(Text(axis(v)).font(font).foregroundColor(label), at: CGPoint(x: 1, y: y(v) + 2), anchor: .topLeading)
-      }
-      ctx.draw(Text("−" + span).font(font).foregroundColor(label), at: CGPoint(x: 1, y: size.height), anchor: .bottomLeading)
+      ctx.draw(Text("−" + span).font(font).foregroundColor(label), at: CGPoint(x: left, y: size.height), anchor: .bottomLeading)
       ctx.draw(Text(tr("지금", "now")).font(font).foregroundColor(label), at: CGPoint(x: size.width - 1, y: size.height), anchor: .bottomTrailing)
     }
   }
@@ -320,19 +327,25 @@ struct ChartLegend: View {
   let series: [TrendSeries]
 
   var body: some View {
-    HStack(spacing: 14) {
+    ViewThatFits(in: .horizontal) {
+      row(spacing: 14, showsValues: true)
+      row(spacing: 9, showsValues: true)
+      row(spacing: 12, showsValues: false)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private func row(spacing: CGFloat, showsValues: Bool) -> some View {
+    HStack(spacing: spacing) {
       ForEach(series) { s in
         HStack(spacing: 5) {
           Capsule().fill(s.color).frame(width: 12, height: 3)
           Text(s.label).font(Theme.text(12.5, weight: .medium)).foregroundStyle(Theme.textTertiary)
-          Text(s.value).font(Theme.number(12.5, weight: .semibold)).foregroundStyle(Theme.textPrimary)
+          if showsValues { Text(s.value).font(Theme.number(12.5, weight: .semibold)).foregroundStyle(Theme.textPrimary) }
         }
         .fixedSize()
       }
     }
-    .lineLimit(1)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .clipped()
   }
 }
 
@@ -364,7 +377,7 @@ struct Meter: View {
   }
 
   private var bar: some View {
-    let track = Theme.track, warning = Theme.warning, critical = Theme.critical
+    let track = Theme.track, warning = Theme.warning, critical = Theme.critical, surface = Theme.surface
     let color = level == .normal ? tint : level.color
     return Canvas { ctx, size in
       let rect = CGRect(x: 0, y: 2, width: size.width, height: height)
@@ -376,7 +389,10 @@ struct Meter: View {
       }
       if let marks {
         for (fraction, c) in [(marks.warning, warning), (marks.critical, critical)] where fraction > 0 && fraction < 1 {
-          ctx.fill(Path(CGRect(x: (size.width * fraction).rounded() - 1, y: 0, width: 2, height: size.height)), with: .color(c))
+          // Set off from the bar, which may have the same colour.
+          let x = (size.width * fraction).rounded()
+          ctx.fill(Path(CGRect(x: x - 2.5, y: 0, width: 5, height: size.height)), with: .color(surface))
+          ctx.fill(Path(CGRect(x: x - 1, y: 0, width: 2, height: size.height)), with: .color(c))
         }
       }
     }
@@ -487,6 +503,9 @@ extension Format {
   }
 
   static func watts(_ v: Double) -> String { String(format: abs(v) < 10 ? "%.1f W" : "%.0f W", v) }
+
+  /// For axes, whose values are round.
+  static func axisWatts(_ v: Double) -> String { String(format: "%.3g W", v) }
 
   static func gigahertz(_ megahertz: Double) -> String { String(format: "%.2f", megahertz / 1000) }
 

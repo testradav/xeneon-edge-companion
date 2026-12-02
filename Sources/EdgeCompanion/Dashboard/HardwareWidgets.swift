@@ -64,19 +64,24 @@ private struct ZoneList: View {
   let height: CGFloat
 
   var body: some View {
-    let perColumn = (zones.count + columns - 1) / max(columns, 1)
-    let fitting = max(min(perColumn, Int((height + 6) / 34)), 1)
+    let shown = fitting(columns * max(Int(height / 33), 1))
+    let perColumn = max((shown.count + columns - 1) / max(columns, 1), 1)
     HStack(alignment: .top, spacing: 20) {
       ForEach(0 ..< columns, id: \.self) { column in
         VStack(spacing: 0) {
-          ForEach(Array(zones.dropFirst(column * perColumn).prefix(fitting))) { zone in
-            row(zone)
-            Spacer(minLength: 2)
+          ForEach(Array(shown.dropFirst(column * perColumn).prefix(perColumn))) { zone in
+            row(zone).frame(height: min(height / CGFloat(perColumn), 56), alignment: .top)
           }
         }
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+  }
+
+  /// Where not all have room, the zones with limits stay.
+  private func fitting(_ count: Int) -> [ThermalZone] {
+    let kept = Set((zones.filter { $0.kind.metric != nil } + zones.filter { $0.kind.metric == nil }).prefix(count).map(\.id))
+    return zones.filter { kept.contains($0.id) }
   }
 
   private func row(_ zone: ThermalZone) -> some View {
@@ -140,16 +145,17 @@ struct ChipClocksWidget: View {
       if clocks.isEmpty {
         MonitorMessage(text: tr("클럭을 읽는 중…", "Reading the clocks…"))
       } else if slot.size == .small {
-        VStack(spacing: 8) {
-          HStack(spacing: 8) { ForEach(clocks.prefix(2)) { dial($0) } }
-          VStack(spacing: 8) { ForEach(clocks.dropFirst(2)) { meter($0) } }
+        VStack(spacing: 14) {
+          HStack(spacing: 8) { ForEach(clocks.prefix(2)) { dial($0) } }.frame(height: 136)
+          ForEach(clocks.dropFirst(2)) { meter($0) }
+          figures
+          Spacer(minLength: 0)
         }
-        .frame(maxHeight: .infinity)
       } else if slot.size.rows == 1 {
         HStack(spacing: 14) {
           HStack(spacing: 8) { ForEach(clocks) { dial($0) } }
             .frame(width: slot.size.columns == 2 ? size.width : min(size.width * 0.5, 620))
-          if slot.size.columns > 2 { Panel { chart(clocks) } }
+          if slot.size.columns > 2 { Panel(title: chartTitle) { chart(clocks) } }
         }
       } else if slot.size.columns == 1 {
         VStack(spacing: 14) {
@@ -161,7 +167,7 @@ struct ChipClocksWidget: View {
       } else {
         VStack(spacing: 14) {
           HStack(spacing: 12) { ForEach(clocks) { dial($0) } }.frame(height: min(size.width / CGFloat(max(clocks.count, 1)), 220))
-          Panel { chart(clocks) }
+          Panel(title: chartTitle) { chart(clocks) }
           figures
         }
       }
@@ -181,9 +187,11 @@ struct ChipClocksWidget: View {
 
   private func chart(_ clocks: [ClockReading]) -> some View {
     TrendChart(series: clocks.filter { $0.top != nil }.map { c in
-      TrendSeries(Self.title(c), Self.fraction(c).map(Format.percent) ?? "—", Self.color(c), c.history)
-    }, scale: 0 ... 1, axis: { Format.percent($0) + tr(" 최고 클럭", " of top clock") })
+      TrendSeries(Self.title(c), Self.fraction(c).map(Format.percent) ?? "—", Self.color(c), GraphScale.smoothed(c.history))
+    }, scale: 0 ... 1, axis: Format.percent)
   }
+
+  private var chartTitle: String { tr("최고 클럭 대비", "Share of the top clock") }
 
   private var figures: some View {
     HStack(spacing: 12) {
@@ -239,23 +247,30 @@ struct EnergyWidget: View {
       } else if slot.size.rows == 1 {
         HStack(spacing: 18) {
           dial.frame(width: min(size.height * 0.85, 220))
-          rows(limit: 5)
-          if slot.size.columns > 2 { Panel { chart } }
+          if slot.size.columns == 2 {
+            VStack(spacing: 12) {
+              rows(limit: 4)
+              chart
+            }
+          } else {
+            rows(limit: 6).frame(maxHeight: .infinity, alignment: .top)
+            Panel { chart }
+          }
           if slot.size.columns > 3 { Panel(title: appsTitle) { apps } }
         }
       } else if slot.size.columns == 1 {
         VStack(spacing: 14) {
           dial.frame(height: 190)
-          rows(limit: 5).frame(height: 180)
+          rows(limit: 6)
           chart
         }
       } else {
         VStack(spacing: 14) {
           HStack(spacing: 18) {
-            dial.frame(width: 250)
+            dial.frame(width: 210)
             rows(limit: 6)
           }
-          .frame(height: 250)
+          .frame(height: 210)
           HStack(spacing: 12) {
             Panel { chart }
             Panel(title: appsTitle) { apps }
@@ -296,13 +311,11 @@ struct EnergyWidget: View {
     if let watts = hub.chip.gpuWatts { rows.append(Row(label: "GPU", watts: watts, tint: Theme.gpu)) }
     if let watts = hub.chip.neuralWatts { rows.append(Row(label: "Neural Engine", watts: watts, tint: Theme.sleep)) }
     if let watts = hub.chip.memoryWatts { rows.append(Row(label: tr("메모리", "Memory"), watts: watts, tint: Theme.memory)) }
-    return VStack(spacing: 0) {
+    return VStack(spacing: 12) {
       ForEach(rows.prefix(limit)) { row in
         Meter(label: row.label, text: Format.watts(row.watts), detail: slot.size.columns > 1 ? row.detail : nil, value: row.watts / top, tint: row.tint)
-        Spacer(minLength: 2)
       }
     }
-    .frame(maxHeight: .infinity, alignment: .top)
   }
 }
 
@@ -338,22 +351,22 @@ struct BatteryDetailWidget: View {
       } else if slot.size.rows == 1 {
         HStack(spacing: 18) {
           dial.frame(width: min(size.height * 0.85, 200))
-          details
+          details.frame(maxWidth: 560)
           if slot.size.columns > 2 { Panel { chart } }
         }
       } else if slot.size.columns == 1 {
         VStack(spacing: 14) {
           dial.frame(height: 190)
-          details.frame(height: 230)
+          details.frame(height: 220)
           chart
         }
       } else {
         VStack(spacing: 14) {
           HStack(spacing: 18) {
-            dial.frame(width: 250)
+            dial.frame(width: 220)
             details
           }
-          .frame(height: 260)
+          .frame(height: 220)
           Panel { chart }
         }
       }
@@ -383,15 +396,19 @@ struct BatteryDetailWidget: View {
   }
 
   private var details: some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: 0) {
       health
+      Spacer(minLength: 8)
       if let cycles = power.cycleCount {
         Meter(label: tr("충전 사이클", "Charge cycles"), text: "\(cycles)", detail: power.designCycles.map { tr("설계", "of") + " \($0)" },
               value: power.designCycles.map { Double(cycles) / Double($0) }, tint: Theme.disk)
+        Spacer(minLength: 8)
       }
-      ForEach(0 ..< 2, id: \.self) { figureRow($0, size: 18) }
-      Spacer(minLength: 0)
+      figureRow(0, size: 18)
+      Spacer(minLength: 8)
+      figureRow(1, size: 18)
     }
+    .padding(.bottom, 4)
   }
 
   private func figureRow(_ row: Int, size: CGFloat) -> some View {
@@ -412,6 +429,6 @@ struct BatteryDetailWidget: View {
   private var chart: some View {
     let top = ChartScale.roundTop(max(power.history.map(abs).max() ?? 0, 5))
     return TrendChart(series: [TrendSeries(tr("배터리 전력 (+ 충전)", "Battery power (+ charging)"), power.watts.map(Format.watts) ?? "—", Theme.battery, power.history)],
-                      scale: -top ... top, axis: Format.watts, interval: 5)
+                      scale: -top ... top, axis: Format.axisWatts, capacity: 60, interval: 5)
   }
 }

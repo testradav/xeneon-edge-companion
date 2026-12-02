@@ -27,7 +27,7 @@ struct MonitorSection: View {
     Section(tr("경보", "Alarms")) {
       Toggle(tr("한도를 넘으면 경보", "Alarm when a limit is crossed"), isOn: $options.alarms.isOn)
       if options.alarms.isOn {
-        Picker(tr("넘은 채로 있어야 하는 시간", "After being over for"), selection: $options.alarms.delay) {
+        Picker(tr("넘은 채로 있어야 하는 시간", "Past the limit for"), selection: $options.alarms.delay) {
           ForEach(AlarmSettings.delays, id: \.self) { Text(AlarmSettings.title(ofDelay: $0)).tag($0) }
         }
         Toggle(tr("소리", "Sound"), isOn: $options.alarms.sound)
@@ -63,8 +63,8 @@ private struct LimitRows: View {
     if limit.isOn {
       HStack(spacing: 18) {
         Spacer()
-        stepper(.warning, limit.warning)
-        stepper(.critical, limit.critical)
+        stepper(.warning, limit.warning).fixedSize()
+        stepper(.critical, limit.critical).fixedSize()
       }
     }
   }

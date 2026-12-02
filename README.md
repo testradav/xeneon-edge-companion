@@ -26,6 +26,12 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - Dashboard widgets: clock, CPU per core, GPU, memory, network and disk, temperatures, power and
   Bluetooth device batteries, Claude Code and Codex usage limits, volume and output device,
   timer (±1 minute), app launcher, system info, and a full-height terminal widget.
+- Ten machine monitors with dials, charts and bars. "System monitor" shows the whole Mac in one
+  widget, from 1×1 to the full panel. The others go deeper: temperature sensors, chip clocks, power
+  flow, memory pressure, storage and SSD health, network quality, app activity, battery detail and
+  diagnostics.
+- Each monitor has its own warning and critical limits. Past one, the widget's edge flashes amber or
+  red and names the reading; a sound and a banner while another page is showing are optional.
 - Any widget can be placed as often as you like, each with its own settings: two clocks with
   different faces, several web pages, weather for several places, separate timers and terminals.
 - A clock widget in four styles (digital, analog, flip tiles and binary), 12- or 24-hour, with or
@@ -76,7 +82,8 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - The panel is recognized by its serial number; settings are applied again after reconnecting
   or waking from sleep.
 - Uses about 1–2% of one CPU core while the dashboard is visible, and stops sampling while the
-  Edge is asleep or unplugged.
+  Edge is asleep or unplugged. With the system monitor on screen it is about 4%. Monitors share their
+  readers, so more of them add little.
 - English and Korean UI.
 
 ## Widgets
@@ -123,6 +130,7 @@ Permissions requested on first launch:
 | Automation (Spotify) | Artwork, position, playback buttons and volume for the Spotify widget. Asked the first time the widget sees Spotify running; without it the track still shows after the next change |
 | Photos | Media widgets showing a Photos album. Asked the first time you click "Photos album…" |
 | Calendars | The calendar widget's events. Asked when you tap Allow on the widget or in Settings; without it the month still shows |
+| Local Network | Pinging your router. Asked when a Network quality widget is set to ping the router |
 
 ## Usage
 
@@ -144,6 +152,14 @@ display mode, applies color presets and opens Settings.
 - "Add widget…" lists the widgets by family: Monitors, Time & date, Weather, Photos & video, Music &
   sound, Web pages, Social, Finance, Developer, Mac controls and Layout. Pick a family, or search all
   of them by name or by what a widget shows.
+- Monitors: the settings on a widget's back, or below its tile in the widget layout, have a warning and a critical limit
+  for each reading, how long it has to stay past the limit, the sound and the banner. Coloured marks
+  on the gauges and dashed lines in the charts show the limits. Tap a flashing widget to silence it
+  until its level changes. Limits of CPU load, GPU load, system power, disk latency and single apps start
+  switched off. They are checked while the dashboard is visible, for the widgets on every page.
+  Readings a Mac doesn't report show "—" or are left out; on macOS 27 the chip no longer reports the
+  power of its CPU, Neural Engine and memory.
+- Network quality widget: it pings nothing until you pick the router or the internet (1.1.1.1).
 - Web page widget: click its tile in the widget layout and set the address and zoom. "Open"
   shows the same page in a window on the main display, for signing in with a keyboard; all web
   page widgets share its cookies. Links that leave the page show a home button on the widget.
@@ -264,6 +280,9 @@ MonitorControl.
   account or cookies: every minute while a market is open and every 15 minutes otherwise, only while the
   widget is on screen, plus once when you apply new symbols in Settings. The endpoint is
   undocumented and could change.
+- The machine monitors read everything on this Mac and send nothing, with one exception you turn on:
+  a Network quality widget can ping your router, or Cloudflare's 1.1.1.1, every 2 seconds. Of crash and
+  panic reports only the file names and dates are read. The name of your Wi-Fi network isn't read.
 - Calendar events are read through Apple's EventKit, only while the calendar widget is on screen.
   They stay on this Mac and are never changed.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
@@ -276,8 +295,8 @@ MonitorControl.
   the album's identifier and name are saved.
 - The app isn't sandboxed, because SMC sensors, DDC and the touch controller need direct hardware
   access.
-- Some features use private macOS APIs (DDC through `IOAVService`, hiding the cursor from the
-  background). They are optional, and the app keeps working if they fail.
+- Some features use private macOS APIs (DDC through `IOAVService`, chip clocks through IOReport, hiding
+  the cursor from the background). They are optional, and the app keeps working if they fail.
 
 ## FAQ
 
