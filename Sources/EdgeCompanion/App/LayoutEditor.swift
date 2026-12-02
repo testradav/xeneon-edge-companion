@@ -283,6 +283,7 @@ extension WidgetKind {
     case .timer: return "timer"
     case .volume: return "speaker.wave.2.fill"
     case .sleep: return "moon.fill"
+    case .weather: return "cloud.sun.fill"
     case .discord: return "headphones"
     case .spotify: return "music.note"
     case .homeTemperature: return "thermometer.medium"
