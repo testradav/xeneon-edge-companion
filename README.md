@@ -139,6 +139,9 @@ display mode, applies color presets and opens Settings.
   width and height, move it to another page or remove it. The settings below the layout are those
   of the tile you clicked, and change only that widget. Removing a widget removes its settings. "Empty space" tiles can be used for gaps.
   Sizes, widgets and pages without enough room are disabled.
+- "Add widget…" lists the widgets by family: Monitors, Time & date, Weather, Photos & video, Music &
+  sound, Web pages, Social, Finance, Developer, Mac controls and Layout. Pick a family, or search all
+  of them by name or by what a widget shows.
 - Web page widget: click its tile in the widget layout and set the address and zoom. "Open"
   shows the same page in a window on the main display, for signing in with a keyboard; all web
   page widgets share its cookies. Links that leave the page show a home button on the widget.
