@@ -7,9 +7,8 @@ import UniformTypeIdentifiers
 struct LayoutEditor: View {
   @ObservedObject var store: SettingsStore
   @State private var pageIndex = 0
-  @State private var selected: UUID?
-  /// The media widget whose album is being picked.
-  @State private var albumSlot: WidgetSlot?
+  /// The widget whose size and settings are shown.
+  @Binding var selected: UUID?
 
   private var pages: [DashboardPage] { store.settings.pages }
   private var page: DashboardPage? { pages.indices.contains(pageIndex) ? pages[pageIndex] : nil }
@@ -33,25 +32,29 @@ struct LayoutEditor: View {
         .frame(height: 158)
 
       if let slot = selectedSlot {
-        selectionControls(slot)
+        sizeControls(slot)
       } else {
-        Text(tr("위젯을 끌어서 순서를 바꾸고, 눌러서 크기를 고를 수 있어요.", "Drag widgets to reorder; click one to resize or move it."))
+        Text(tr("위젯을 끌어서 순서를 바꾸고, 눌러서 크기와 설정을 바꿀 수 있어요.", "Drag widgets to reorder; click one to change its size and settings."))
           .font(.caption).foregroundStyle(.secondary)
       }
 
       Menu(tr("위젯 추가", "Add widget")) {
-        ForEach(availableKinds) { kind in
+        ForEach(WidgetKind.allCases.filter(\.isAvailable)) { kind in
           Button(kind.title) { add(kind) }
             .disabled(startingSize(kind) == nil)
         }
       }
-      .disabled(availableKinds.isEmpty)
       .fixedSize()
     }
     .onChange(of: pages.count) { _, count in pageIndex = min(pageIndex, max(count - 1, 0)) }
     // Removing a media widget frees its copied file.
-    .onChange(of: pages) { _, _ in MediaLibrary.prune() }
-    .sheet(item: $albumSlot) { PhotoAlbumPicker(slotID: $0.id) }
+    .onChange(of: pages) { _, _ in
+      MediaLibrary.prune()
+      showSelected()
+    }
+    .onAppear(perform: showSelected)
+    .onChange(of: selected) { _, _ in showSelected() }
+    .onChange(of: pageIndex) { _, _ in if selectedSlot == nil { selected = nil } }
   }
 
   // MARK: Preview
@@ -115,69 +118,10 @@ struct LayoutEditor: View {
     return page.slots.first { $0.id == selected }
   }
 
-  private func selectionControls(_ slot: WidgetSlot) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
-      sizeControls(slot)
-      if slot.kind == .media { mediaControls(slot) }
-    }
-  }
-
-  private func mediaControls(_ slot: WidgetSlot) -> some View {
-    let key = slot.id.uuidString
-    let item = store.settings.mediaItems[key]
-    let album = store.settings.photoAlbums[key]
-    return VStack(alignment: .leading, spacing: 8) {
-      HStack(spacing: 10) {
-        Image(systemName: album == nil ? "photo" : "photo.stack").foregroundStyle(.secondary)
-        Text(album?.title ?? item?.originalName ?? tr("파일 없음", "No file")).lineLimit(1).truncationMode(.middle)
-        Button(tr("파일 선택…", "Choose file…")) { MediaLibrary.choose(for: slot.id) }.fixedSize()
-        Button(tr("사진 앨범…", "Photos album…")) { albumSlot = slot }.fixedSize()
-        if item != nil || album != nil {
-          Picker(tr("맞춤", "Fit"), selection: Binding(
-            get: { store.settings.photoAlbums[key]?.fill ?? store.settings.mediaItems[key]?.fill ?? true },
-            set: {
-              store.settings.photoAlbums[key]?.fill = $0
-              store.settings.mediaItems[key]?.fill = $0
-            })) {
-            Text(tr("채우기", "Fill")).tag(true)
-            Text(tr("맞추기", "Fit")).tag(false)
-          }
-          .pickerStyle(.segmented)
-          .labelsHidden()
-          .frame(width: 140)
-        }
-        Spacer()
-      }
-      if let album { slideshowControls(key, album) }
-    }
-  }
-
-  private func slideshowControls(_ key: String, _ album: PhotoAlbumItem) -> some View {
-    HStack(spacing: 10) {
-      // The label is drawn separately, as for the size steppers.
-      Text(tr("사진 전환", "Change every"))
-      Picker(tr("사진 전환", "Change every"), selection: Binding(
-        get: { album.interval },
-        set: { store.settings.photoAlbums[key]?.interval = $0 })) {
-        ForEach(PhotoAlbumItem.intervals, id: \.self) { Text(Self.intervalTitle($0)).tag($0) }
-      }
-      .labelsHidden()
-      .fixedSize()
-      Toggle(tr("무작위 순서", "Shuffle"), isOn: Binding(
-        get: { album.shuffle },
-        set: { store.settings.photoAlbums[key]?.shuffle = $0 }))
-        .toggleStyle(.checkbox)
-        .fixedSize()
-      Spacer()
-    }
-  }
-
-  static func intervalTitle(_ seconds: Double) -> String {
-    let s = Int(seconds)
-    if s < 60 { return tr("\(s)초", "\(s) seconds") }
-    if s == 60 { return tr("1분", "1 minute") }
-    if s < 3600 { return tr("\(s / 60)분", "\(s / 60) minutes") }
-    return tr("1시간", "1 hour")
+  /// Turns to the page of a widget selected, or moved, elsewhere: on the Edge.
+  private func showSelected() {
+    guard let selected, selectedSlot == nil else { return }
+    if let i = pages.firstIndex(where: { $0.slots.contains { $0.id == selected } }) { pageIndex = i }
   }
 
   private func sizeControls(_ slot: WidgetSlot) -> some View {
@@ -221,11 +165,6 @@ struct LayoutEditor: View {
 
   // MARK: Edits
 
-  private var availableKinds: [WidgetKind] {
-    let used = Set(pages.flatMap { $0.slots.map(\.kind) })
-    return WidgetKind.allCases.filter { $0.isAvailable && ($0.allowsMultiple || !used.contains($0)) }
-  }
-
   private func updatePage(_ change: (inout DashboardPage) -> Void) {
     guard pages.indices.contains(pageIndex) else { return }
     var all = store.settings.pages
@@ -244,9 +183,7 @@ struct LayoutEditor: View {
 
   private func add(_ kind: WidgetKind) {
     guard let size = startingSize(kind) else { return }
-    let slot = WidgetSlot(kind: kind, size: size)
-    updatePage { $0.slots.append(slot) }
-    selected = slot.id
+    selected = store.settings.addWidget(kind, size: size, toPage: pageIndex)
   }
 
   private func remove(_ id: UUID) {

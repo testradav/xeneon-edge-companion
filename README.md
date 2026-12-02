@@ -26,11 +26,13 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - Dashboard widgets: clock, CPU per core, GPU, memory, network and disk, temperatures, power and
   Bluetooth device batteries, Claude Code and Codex usage limits, volume and output device,
   timer (±1 minute), app launcher, system info, and a full-height terminal widget.
+- Any widget can be placed as often as you like, each with its own settings: two clocks with
+  different faces, several web pages, weather for several places, separate timers and terminals.
 - A clock widget in four styles (digital, analog, flip tiles and binary), 12- or 24-hour, with or
   without seconds and the date. It can add up to four world clocks, the week number, day of the
   year, time zone, current weather, sunrise and sunset, and the moon phase, as many as fit its
   size. The analog style has eight dials: classic, minimal, railway, Roman, pilot, diver, sunburst
-  and rings. Set in Settings → Dashboard → Clock widget.
+  and rings.
 - Apple Music on the clock widget's second page: artwork, track, progress (tap to seek) and
   playback buttons. It comes to the front while music plays and steps back once playback stops.
 - A Spotify widget: artwork (tap to open Spotify), track, progress (tap to seek), playback
@@ -40,22 +42,21 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   device picker, library browsing (playlists, albums, Liked Songs, recently played) and
   shuffle and repeat.
 - A stocks widget: price, change and the day's line for up to 24 stocks, indices, currencies or
-  cryptocurrencies, set as Yahoo Finance symbols in Settings → Dashboard → Stocks widget. A few
+  cryptocurrencies, set as Yahoo Finance symbols in the widget's settings. A few
   symbols show as large tiles, more as a list, and more than fit on further pages. No account or
   key is needed; prices may be delayed.
 - A calendar widget: what's coming up in the next two weeks and a month with each day's events,
   from the accounts in the Mac's Calendar app (iCloud, Google, Exchange and others). Tap a day for
-  its events, tap an event to open Calendar. Calendars can be left out in Settings → Dashboard →
-  Calendar widget.
+  its events, tap an event to open Calendar. Calendars can be left out in the widget's settings.
 - A web page widget showing any address you set, with logins kept between launches.
-- Photo and video widgets (as many as you like): a photo, GIF or video filling the card on an
+- Photo and video widgets: a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume. Or an album or
   folder from Apple Photos, iCloud photos and shared albums included, as a slideshow; tap for the
   next photo.
 - A sleep widget: keeps the Mac and its displays awake for 1, 4, 8 or 24 hours (like
   `caffeinate -d`), and swiping up on it then tapping puts the Mac to sleep.
 - A weather widget: current weather, the next hours and the coming days for a place you pick in
-  Settings → Dashboard → Weather, in °C or °F. No account or API key is needed.
+  the widget's settings, in °C or °F. No account or API key is needed.
 - A Discord widget: shows when you're on a call with no setup.
   Linked to your own Discord application, it also shows the channel, who is in it and speaking,
   and controls Discord's mute, deafen and leave.
@@ -135,11 +136,12 @@ display mode, applies color presets and opens Settings.
   it back. Text is typed on the Mac's keyboard after touching the field. On the dashboard a shorter long
   press right-clicks when the finger lifts.
 - Settings → Dashboard → Widget layout: drag tiles to reorder them, click a tile to change its
-  width and height, move it to another page or remove it. "Empty space" tiles can be used for gaps.
+  width and height, move it to another page or remove it. The settings below the layout are those
+  of the tile you clicked, and change only that widget. Removing a widget removes its settings. "Empty space" tiles can be used for gaps.
   Sizes, widgets and pages without enough room are disabled.
-- Web page widget: set the address and zoom in Settings → Dashboard → Web page widget. "Open"
-  shows the same page in a window on the main display, for signing in with a keyboard; the widget
-  shares its cookies. Links that leave the page show a home button on the widget.
+- Web page widget: click its tile in the widget layout and set the address and zoom. "Open"
+  shows the same page in a window on the main display, for signing in with a keyboard; all web
+  page widgets share its cookies. Links that leave the page show a home button on the widget.
 - Photo and video widgets: click the tile in the widget layout, then "Choose file…". The file is
   copied into `~/Library/Application Support/EdgeCompanion/Media`, so the original can be moved or
   deleted. Fill crops to the card; Fit shows the whole picture.
@@ -149,31 +151,32 @@ display mode, applies color presets and opens Settings.
   `.photoslibrary`, open it in Photos and choose Settings → General → Use as System Photo Library.
   For iCloud photos, turn on iCloud Photos (and Shared Albums) in Photos → Settings → iCloud.
 - Spotify widget: works as is with the Spotify app on this Mac, including volume. For devices,
-  library, shuffle, repeat and volume on a Spotify Connect device, open Settings → Dashboard → Spotify: create an app at developer.spotify.com/dashboard,
+  library, shuffle, repeat and volume on a Spotify Connect device, click its tile in the widget layout: create an app at developer.spotify.com/dashboard,
   add the redirect URI shown there (`http://127.0.0.1:47823/callback`), tick Web API, add your
   account under User Management while the app is in development mode, paste its Client ID and
   click Connect Spotify. No client secret is needed (PKCE). Devices and Library buttons then show
   on the widget and open a full-width sheet. Controlling playback needs Spotify Premium.
-- Discord widget: works as is. To see members, open Settings → Dashboard → Discord → How to link.
+- Discord widget: works as is. To see members, click its tile in the widget layout and open How to link.
   Discord only opens voice data to an application's own testers, so each user creates an
   application on the developer portal, adds `http://localhost` to its OAuth2 redirects, pastes its
   Client ID and Client Secret, and approves the prompt in Discord. Once linked, the second widget
   page shows and changes Discord’s microphone and output devices.
-- Terminal widget: add one from the layout editor and move it between pages like other widgets. Its height fills both rows; set its width (2–8 columns) in the layout editor and its font in Settings → Dashboard → Terminal. The session stays alive when switching pages.
+- Terminal widget: its height fills both rows; set its width (2–8 columns) and font size by clicking its tile in the widget layout. The session stays alive when switching pages.
 - Notifications on the Edge: turn on Settings → Dashboard → Notifications. Only banners macOS
   actually shows are picked up, so Focus, apps with banners off and the "Show previews" setting
   all apply as they do on the Mac.
-- If tmux is installed, the terminal runs in its own tmux server and keeps running when the app
-  restarts. Attach from another terminal with `tmux -L edge attach -t edge`.
+- If tmux is installed, terminals run in their own tmux server and keep running when the app
+  restarts. Attach from another terminal with `tmux -L edge attach -t edge`; further terminals are
+  `edge-2`, `edge-3` and so on. A terminal that is removed and added again returns to its session.
 
 ### Claude Code, Codex and Grok usage
 
 The usage widget has one page per tool: swipe it or tap its dots to switch. Claude Code and Codex
 show their 5-hour and weekly limits, Grok its plan usage window. It does not read any login
-tokens. Tools whose CLI isn't installed have no page, and the page you last viewed is remembered.
+tokens. Tools whose CLI isn't installed have no page, and each widget remembers the page you last viewed.
 
 - Claude Code 2.1.80 and later pass rate-limit data to the configured status line command.
-  Settings → Dashboard → Usage limits → Connect registers EdgeCompanion as that command. It backs
+  Click the AI usage tile in Settings → Dashboard, then Connect, to register EdgeCompanion as that command. It backs
   up `~/.claude/settings.json` first and won't replace an existing status line. Only the
   percentages and reset times are stored. Claude Code's status line then shows `5h 12% · 7d 30%`.
 - For Codex, the app asks the Codex CLI's `app-server` (`account/rateLimits/read`); the CLI makes

@@ -43,6 +43,9 @@ public struct ClockOptions: Codable, Equatable, Sendable {
   /// Time zone identifiers of the world clocks, in order.
   public var zones: [String] = []
 
+  /// Weather, sunrise and sunset are those of a place.
+  public var needsPlace: Bool { !details.isDisjoint(with: [.weather, .sun]) }
+
   public init() {}
 
   public init(from decoder: Decoder) throws {

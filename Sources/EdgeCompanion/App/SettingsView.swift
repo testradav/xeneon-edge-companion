@@ -2,6 +2,8 @@ import AppKit
 import EdgeCore
 import SwiftUI
 
+enum SettingsTab { case general, touch, color, dashboard, diagnostics }
+
 struct SettingsView: View {
   let app: AppDelegate
   @ObservedObject var store: SettingsStore
@@ -11,17 +13,22 @@ struct SettingsView: View {
   @ObservedObject var kiosk: KioskController
 
   var body: some View {
-    TabView {
+    TabView(selection: $model.settingsTab) {
       GeneralTab(app: app, store: store, model: model)
         .tabItem { Label(tr("일반", "General"), systemImage: "gearshape") }
+        .tag(SettingsTab.general)
       TouchTab(app: app, store: store, touch: touch)
         .tabItem { Label(tr("터치", "Touch"), systemImage: "hand.point.up.left") }
+        .tag(SettingsTab.touch)
       ColorTab(store: store, model: model, color: color)
         .tabItem { Label(tr("색상", "Color"), systemImage: "paintpalette") }
-      DashboardTab(store: store)
+        .tag(SettingsTab.color)
+      DashboardTab(store: store, model: model)
         .tabItem { Label(tr("대시보드", "Dashboard"), systemImage: "rectangle.split.3x1") }
+        .tag(SettingsTab.dashboard)
       DiagnosticsTab(model: model, touch: touch)
         .tabItem { Label(tr("진단", "Diagnostics"), systemImage: "stethoscope") }
+        .tag(SettingsTab.diagnostics)
     }
     .padding(20)
     .frame(width: 720, height: 720)
@@ -275,39 +282,17 @@ private struct ColorTab: View {
 
 private struct DashboardTab: View {
   @ObservedObject var store: SettingsStore
+  @ObservedObject var model: AppModel
 
   var body: some View {
     Form {
-      Section(tr("터미널", "Terminal")) {
-        Text(tr("배치 편집기에서 터미널 위젯을 하나 추가할 수 있어요. 높이는 전체 높이로 고정되며, 너비는 배치 편집기에서 조절해요.", "Add one terminal widget in the layout editor and set its width there. Its height fills the dashboard."))
-          .font(.caption).foregroundStyle(.secondary)
-        LabeledContent(tr("글자 크기", "Font size")) {
-          Stepper(value: $store.settings.terminalFontSize, in: 10 ... 22, step: 1) {
-            Text("\(Int(store.settings.terminalFontSize)) pt").monospacedDigit()
-          }
-        }
-        Toggle(tr("tmux 세션으로 실행 (앱을 다시 켜도 작업 유지)", "Run inside tmux (work survives app restarts)"), isOn: $store.settings.terminalUseTmux)
-        if store.settings.terminalUseTmux, TerminalSession.findTmux() != nil {
-          LabeledContent(tr("다른 터미널에서 붙기", "Attach from another terminal")) {
-            Text(TerminalSession.attachCommand).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-          }
-        }
-        if TerminalSession.findTmux() == nil {
-          Text(tr("tmux가 설치돼 있지 않아서 일반 셸로 실행돼요. `brew install tmux`로 설치할 수 있어요.", "tmux isn't installed, so a plain shell runs. Install it with `brew install tmux`."))
-            .font(.caption).foregroundStyle(.secondary)
-        }
-      }
       Section(tr("위젯 배치", "Widget layout")) {
-        LayoutEditor(store: store)
+        LayoutEditor(store: store, selected: $model.selectedWidget)
       }
-      ClockSection(store: store)
-      UsageSection()
-      WeatherSection()
-      WebPageSection(store: store)
-      DiscordSection(store: store)
-      SpotifySection(store: store)
-      StocksSection(store: store)
-      CalendarSection(store: store)
+      if let slot = model.selectedWidget.flatMap(store.settings.widget) {
+        // A new identity per widget: what is typed for one must not carry over to the next.
+        WidgetSection(slot: slot, store: store).id(slot.id)
+      }
       Section(tr("알림", "Notifications")) {
         Toggle(tr("Mac 알림을 Edge에 띄우기", "Show Mac notifications on the Edge"), isOn: $store.settings.notificationsEnabled)
         Text(tr("알림 배너가 뜨면 이를 인식해 표시해요. Mac의 설정에 따라 실제로 Mac에 배너가 뜨는 경우에만 연동돼요.",
@@ -318,19 +303,36 @@ private struct DashboardTab: View {
             .font(.caption).foregroundStyle(.orange)
         }
       }
-      Section(tr("런처", "Launcher")) {
-        ForEach(store.settings.launcherItems) { item in
-          HStack {
-            Text(item.title)
-            Text(item.target).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            Spacer()
-            Button { store.settings.launcherItems.removeAll { $0.id == item.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
-          }
-        }
-        Button(tr("앱 추가…", "Add app…")) { Launcher.addApps() }
-      }
     }
     .formStyle(.grouped)
+  }
+}
+
+/// The settings of the widget selected in the layout editor, and of no other.
+private struct WidgetSection: View {
+  let slot: WidgetSlot
+  @ObservedObject var store: SettingsStore
+
+  var body: some View {
+    let options = $store.settings[widget: slot.id]
+    switch slot.kind {
+    case .clock: ClockSection(options: options)
+    case .weather: WeatherSection(options: options)
+    case .stocks: StocksSection(options: options)
+    case .calendar: CalendarSection(options: options)
+    case .web: WebPageSection(slotID: slot.id, options: options)
+    case .media: MediaSection(slotID: slot.id, store: store)
+    case .terminal: TerminalSection(options: options)
+    case .launcher: LauncherSection(options: options)
+    case .aiUsage: UsageSection()
+    case .discord: DiscordSection(store: store)
+    case .spotify: SpotifySection(store: store)
+    case .cpu, .gpu, .memory, .network, .sensors, .battery, .system, .timer, .volume, .sleep, .homeTemperature, .spacer:
+      Section(slot.kind.title) {
+        Text(tr("이 위젯은 크기와 위치 말고는 설정이 없어요.", "This widget has no settings besides its size and place."))
+          .font(.caption).foregroundStyle(.secondary)
+      }
+    }
   }
 }
 
@@ -367,7 +369,8 @@ extension WidgetKind {
 // MARK: - Web page widget
 
 private struct WebPageSection: View {
-  @ObservedObject var store: SettingsStore
+  let slotID: UUID
+  @Binding var options: WidgetOptions
   @State private var draft = ""
 
   var body: some View {
@@ -376,33 +379,90 @@ private struct WebPageSection: View {
         TextField(tr("주소", "Address"), text: $draft, prompt: Text("https://…"))
           .onSubmit(apply)
         Button(tr("적용", "Apply"), action: apply)
-          .disabled(draft == store.settings.webURL)
+          .disabled(draft == options.webURL)
       }
       if !draft.isEmpty, WebWidgetModel.url(from: draft) == nil {
         Text(tr("주소 형식이 올바르지 않아요", "That doesn't look like a web address")).font(.caption).foregroundStyle(.orange)
       }
       LabeledContent(tr("확대", "Zoom")) {
-        Slider(value: $store.settings.webZoom, in: 0.5 ... 1.5, step: 0.05).frame(width: 260)
-        Text("\(Int((store.settings.webZoom * 100).rounded()))%").monospacedDigit().frame(width: 48)
+        Slider(value: $options.webZoom, in: 0.5 ... 1.5, step: 0.05).frame(width: 260)
+        Text("\(Int((options.webZoom * 100).rounded()))%").monospacedDigit().frame(width: 48)
       }
       HStack {
         Text(tr("메인 화면에서 창을 엽니다 (로그인이 필요한 경우 사용)", "Opens a window on the main display (use it when you need to sign in)"))
           .font(.caption).foregroundStyle(.secondary)
         Spacer()
-        Button(tr("확인하기", "Open")) { WebLoginWindow.shared.show(store.settings.webURL) }
-          .disabled(WebWidgetModel.url(from: store.settings.webURL) == nil)
-        Button(tr("새로고침", "Reload")) { WebWidgetModel.shared.reload() }
-          .disabled(WebWidgetModel.url(from: store.settings.webURL) == nil)
+        Button(tr("확인하기", "Open")) { WebLoginWindow.show(options.webURL, for: slotID) }
+          .disabled(WebWidgetModel.url(from: options.webURL) == nil)
+        Button(tr("새로고침", "Reload")) { WebWidgetModel.of(slotID).reload() }
+          .disabled(WebWidgetModel.url(from: options.webURL) == nil)
       }
     }
-    .onAppear { draft = store.settings.webURL }
+    .onAppear { draft = options.webURL }
   }
 
   private func apply() {
     let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
     guard trimmed.isEmpty || WebWidgetModel.url(from: trimmed) != nil else { return }
     draft = trimmed
-    store.settings.webURL = trimmed
+    options.webURL = trimmed
+  }
+}
+
+// MARK: - Terminal
+
+private struct TerminalSection: View {
+  @Binding var options: WidgetOptions
+
+  var body: some View {
+    Section(tr("터미널", "Terminal")) {
+      LabeledContent(tr("글자 크기", "Font size")) {
+        Stepper(value: $options.terminalFontSize, in: 10 ... 22, step: 1) {
+          Text("\(Int(options.terminalFontSize)) pt").monospacedDigit()
+        }
+      }
+      Toggle(tr("tmux 세션으로 실행 (앱을 다시 켜도 작업 유지)", "Run inside tmux (work survives app restarts)"), isOn: $options.terminalUseTmux)
+      if options.terminalUseTmux, TerminalSession.findTmux() != nil {
+        LabeledContent(tr("다른 터미널에서 붙기", "Attach from another terminal")) {
+          Text(TerminalSession.attachCommand(options.terminalSession)).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+        }
+      }
+      if TerminalSession.findTmux() == nil {
+        Text(tr("tmux가 설치돼 있지 않아서 일반 셸로 실행돼요. `brew install tmux`로 설치할 수 있어요.", "tmux isn't installed, so a plain shell runs. Install it with `brew install tmux`."))
+          .font(.caption).foregroundStyle(.secondary)
+      }
+    }
+  }
+}
+
+// MARK: - Launcher
+
+private struct LauncherSection: View {
+  @Binding var options: WidgetOptions
+
+  var body: some View {
+    Section(tr("런처", "Launcher")) {
+      ForEach(options.launcherItems) { item in
+        HStack {
+          Text(item.title)
+          Text(item.target).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+          Spacer()
+          Button { options.launcherItems.removeAll { $0.id == item.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
+        }
+      }
+      Button(tr("앱 추가…", "Add app…")) {
+        let picked = Launcher.pickApps()
+        options.launcherItems += picked
+      }
+    }
+  }
+}
+
+/// For widgets that show an account: each shows the same one.
+private struct SharedAccountNote: View {
+  var body: some View {
+    Text(tr("이 연결은 같은 종류의 위젯이 모두 함께 써요.", "All widgets of this kind share this connection."))
+      .font(.caption).foregroundStyle(.secondary)
   }
 }
 
@@ -479,6 +539,7 @@ private struct DiscordSection: View {
           .padding(.top, 6)
         }
       }
+      SharedAccountNote()
     }
     .onAppear {
       clientID = store.settings.discordClientID
@@ -598,6 +659,7 @@ private struct SpotifySection: View {
         }
         .padding(.top, 6)
       }
+      SharedAccountNote()
     }
     .onAppear { clientID = store.settings.spotifyClientID }
   }
@@ -689,6 +751,7 @@ private struct UsageSection: View {
         }
         Spacer()
       }
+      SharedAccountNote()
     }
   }
 

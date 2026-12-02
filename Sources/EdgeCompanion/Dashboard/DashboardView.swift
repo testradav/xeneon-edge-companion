@@ -15,10 +15,9 @@ struct DashboardSwipe {
   var start: CGPoint
 }
 
-/// Swipeable dashboard pages, including an optional full-height terminal widget.
+/// Swipeable dashboard pages.
 struct DashboardView: View {
   @ObservedObject var store: SettingsStore
-  @ObservedObject var terminal: TerminalSession
   @State private var page = 0
   @State private var forward = true
   /// The page dots appear only briefly after a page change, so they never sit over content.
@@ -34,12 +33,6 @@ struct DashboardView: View {
     .overlay { NotificationOverlay() }
     .background(ThemeBackground(palette: ThemeStore.shared.palette))
     .preferredColorScheme(Theme.colorScheme)
-    .onAppear {
-      terminal.configure(fontSize: s.terminalFontSize, useTmux: s.terminalUseTmux)
-      terminal.apply(.theme(s.theme))
-    }
-    .onChange(of: s.theme) { _, id in terminal.apply(.theme(id)) }
-    .onChange(of: s.terminalFontSize) { _, size in terminal.configure(fontSize: size, useTmux: s.terminalUseTmux) }
     .onReceive(NotificationCenter.default.publisher(for: .edgeDashboardSwipe)) { note in
       guard let swipe = note.object as? DashboardSwipe else { return }
       // The Spotify sheet covers the page; a sideways drag there shouldn't turn it underneath.
@@ -111,10 +104,12 @@ struct PageGrid: View {
       let cells = GridLayout.Cells(in: geo.size, gap: Theme.gap)
       let placements = GridLayout.pack(page.slots.map(\.size)) ?? []
       ZStack(alignment: .topLeading) {
-        ForEach(placements, id: \.index) { p in
+        // Identified by widget, so one that changes places keeps its state and never takes over
+        // that of another widget of its kind.
+        ForEach(placements.map { (slot: page.slots[$0.index], placement: $0) }, id: \.slot.id) { slot, p in
           let frame = cells.frame(p)
-          let turned = page.slots[p.index].id == flip.slotID
-          WidgetHost(slot: page.slots[p.index])
+          let turned = slot.id == flip.slotID
+          WidgetHost(slot: slot)
             .frame(width: floor(frame.width), height: floor(frame.height))
             .clipped()
             // Turned over, the widget stays in place behind its settings, so it keeps its state.
@@ -165,20 +160,20 @@ struct WidgetHost: View {
 
   var body: some View {
     switch slot.kind {
-    case .terminal: TerminalCard(session: TerminalSession.shared)
-    case .clock: ClockWidget(id: slot.id, size: slot.size)
-    case .launcher: LauncherWidget(items: SettingsStore.shared.settings.launcherItems)
+    case .terminal: TerminalCard(session: .of(slot))
+    case .clock: ClockWidget(id: slot.id, options: slot.options)
+    case .launcher: LauncherWidget(items: slot.options.launcherItems)
     case .aiUsage: UsageWidget(id: slot.id)
-    case .timer: TimerWidget()
+    case .timer: TimerWidget(timer: .of(slot.id))
     case .volume: VolumeWidget(id: slot.id)
     case .sleep: SleepWidget()
-    case .weather: WeatherWidget()
+    case .weather: WeatherWidget(options: slot.options)
     case .discord: DiscordWidget(id: slot.id)
     case .spotify: SpotifyWidget()
-    case .stocks: StocksWidget(id: slot.id, size: slot.size)
+    case .stocks: StocksWidget(id: slot.id, size: slot.size, symbols: slot.options.stockSymbols)
     case .homeTemperature: HomeTemperatureWidget()
-    case .calendar: CalendarWidget(id: slot.id, size: slot.size)
-    case .web: WebWidget()
+    case .calendar: CalendarWidget(id: slot.id, size: slot.size, hidden: slot.options.hiddenCalendars, model: .of(slot.id))
+    case .web: WebWidget(address: slot.options.webURL, zoom: slot.options.webZoom, web: .of(slot.id))
     case .media: MediaWidget(slotID: slot.id)
     case .spacer: Color.clear
     default: TelemetryWidget(kind: slot.kind, slotID: slot.id)

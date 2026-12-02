@@ -6,7 +6,8 @@ import SwiftUI
 struct CalendarWidget: View {
   let id: UUID
   var size: WidgetSize = .small
-  @ObservedObject private var model = CalendarModel.shared
+  let hidden: [String]
+  @ObservedObject var model: CalendarModel
 
   var body: some View {
     PagedCard(id: id, count: size == .small ? 2 : 1) { page in
@@ -22,7 +23,11 @@ struct CalendarWidget: View {
         }
       }
     }
-    .onAppear { model.retain() }
+    .onAppear {
+      model.hide(hidden)
+      model.retain()
+    }
+    .onChange(of: hidden) { _, new in model.hide(new) }
     .onDisappear { model.release() }
   }
 }
@@ -205,7 +210,7 @@ private struct AgendaPane: View {
         .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
       }
     } else {
-      AccessPrompt(denied: model.access == .denied) { model.requestAccess() }
+      AccessPrompt(denied: model.access == .denied) { CalendarAccounts.shared.requestAccess() }
     }
   }
 

@@ -1,41 +1,44 @@
 import EdgeCore
 import SwiftUI
 
-/// Settings → Dashboard → Clock widget: the face, 12 or 24 hours, and what else it shows.
+/// A clock widget's settings: the face, 12 or 24 hours, and what else it shows.
 struct ClockSection: View {
-  @ObservedObject var store: SettingsStore
+  @Binding var options: WidgetOptions
 
   var body: some View {
     Section(tr("시계 위젯", "Clock widget")) {
-      Picker(tr("모양", "Style"), selection: $store.settings.clock.style) {
+      Picker(tr("모양", "Style"), selection: $options.clock.style) {
         ForEach(ClockStyle.allCases, id: \.self) { Text($0.title).tag($0) }
       }
       .pickerStyle(.segmented)
-      if store.settings.clock.style == .analog {
-        AnalogStylePicker(selection: $store.settings.clock.analogStyle)
+      if options.clock.style == .analog {
+        AnalogStylePicker(selection: $options.clock.analogStyle)
       }
-      Picker(tr("시간 형식", "Hours"), selection: $store.settings.clock.hours) {
+      Picker(tr("시간 형식", "Hours"), selection: $options.clock.hours) {
         Text(tr("시스템 설정", "System")).tag(ClockHours.system)
         Text(tr("12시간", "12-hour")).tag(ClockHours.twelve)
         Text(tr("24시간", "24-hour")).tag(ClockHours.twentyFour)
       }
       .pickerStyle(.segmented)
-      Toggle(tr("초 표시", "Show seconds"), isOn: $store.settings.clock.showSeconds)
-      Toggle(tr("날짜 표시", "Show the date"), isOn: $store.settings.clock.showDate)
+      Toggle(tr("초 표시", "Show seconds"), isOn: $options.clock.showSeconds)
+      Toggle(tr("날짜 표시", "Show the date"), isOn: $options.clock.showDate)
       ForEach(ClockDetail.allCases, id: \.self) { detail in
         Toggle(detail.title, isOn: shows(detail))
       }
-      if store.settings.weatherPlace == nil {
-        Text(tr("날씨와 일출·일몰은 아래 날씨에서 지역을 고르면 나와요.", "Weather, sunrise and sunset appear once a place is set under Weather below."))
-          .font(.caption).foregroundStyle(.secondary)
+      if options.clock.needsPlace {
+        if options.weatherPlace == nil {
+          Text(tr("날씨와 일출·일몰은 지역을 골라야 나와요.", "Weather, sunrise and sunset appear once a place is set."))
+            .font(.caption).foregroundStyle(.secondary)
+        }
+        WeatherPlaceRows(options: $options)
       }
-      ForEach(store.settings.clock.zones, id: \.self) { id in
+      ForEach(options.clock.zones, id: \.self) { id in
         HStack {
           Image(systemName: "globe").foregroundStyle(.secondary)
           Text(ClockCalendar.city(id))
           Text(id).font(.caption).foregroundStyle(.secondary).lineLimit(1)
           Spacer()
-          Button { store.settings.clock.zones.removeAll { $0 == id } } label: { Image(systemName: "minus.circle") }
+          Button { options.clock.zones.removeAll { $0 == id } } label: { Image(systemName: "minus.circle") }
             .buttonStyle(.borderless)
             .help(tr("삭제", "Remove"))
         }
@@ -44,14 +47,14 @@ struct ClockSection: View {
         ForEach(Self.regions, id: \.name) { region in
           Menu(region.name) {
             ForEach(region.zones, id: \.self) { id in
-              Button(Self.menuTitle(id)) { store.settings.clock.zones.append(id) }
-                .disabled(store.settings.clock.zones.contains(id))
+              Button(Self.menuTitle(id)) { options.clock.zones.append(id) }
+                .disabled(options.clock.zones.contains(id))
             }
           }
         }
       }
       .fixedSize()
-      .disabled(store.settings.clock.zones.count >= ClockOptions.zoneLimit)
+      .disabled(options.clock.zones.count >= ClockOptions.zoneLimit)
       Text(tr("세계 시계는 \(ClockOptions.zoneLimit)개까지 추가할 수 있어요. 작은 위젯에는 들어가는 만큼만 나와요.",
               "Up to \(ClockOptions.zoneLimit) world clocks. A small widget shows as many lines as fit."))
         .font(.caption).foregroundStyle(.secondary)
@@ -60,9 +63,9 @@ struct ClockSection: View {
 
   private func shows(_ detail: ClockDetail) -> Binding<Bool> {
     Binding(
-      get: { store.settings.clock.details.contains(detail) },
+      get: { options.clock.details.contains(detail) },
       set: { on in
-        if on { store.settings.clock.details.insert(detail) } else { store.settings.clock.details.remove(detail) }
+        if on { options.clock.details.insert(detail) } else { options.clock.details.remove(detail) }
       })
   }
 

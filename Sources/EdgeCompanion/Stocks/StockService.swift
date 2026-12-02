@@ -2,9 +2,9 @@ import Combine
 import EdgeCore
 import Foundation
 
-/// Quotes for the stocks widget from Yahoo Finance's public chart endpoint (no account or key).
-/// Requests are made only while a stocks widget is on screen, plus once when the symbols are
-/// applied in Settings: every minute while a market is open, every 15 minutes otherwise.
+/// Quotes for the stocks widgets from Yahoo Finance's public chart endpoint (no account or key).
+/// Requests are made only for the widgets on screen, plus once when a widget's symbols are applied
+/// in Settings: every minute while a market is open, every 15 minutes otherwise.
 @MainActor
 final class StockService: ObservableObject {
   static let shared = StockService()
@@ -15,8 +15,10 @@ final class StockService: ObservableObject {
   /// Why the last request for a symbol brought nothing. Its earlier quote, if any, stays in `quotes`.
   @Published private(set) var problems: [String: Problem] = [:]
 
-  private var symbols: [String] = []
-  private var users = 0
+  /// The symbols of every placed stocks widget.
+  private var symbols = Set<String>()
+  /// The symbols on screen, by the view showing them.
+  private var shown: [UUID: [String]] = [:]
   private var timer: Timer?
   private var inFlight = Set<String>()
   private var lastAttempt: [String: Date] = [:]
@@ -32,7 +34,10 @@ final class StockService: ObservableObject {
   }()
 
   private init() {
-    SettingsStore.shared.$settings.map(\.stockSymbols).removeDuplicates().sink { [weak self] symbols in
+    SettingsStore.shared.$settings.map { settings in
+      Set(settings.pages.flatMap(\.slots).filter { $0.kind == .stocks }.flatMap(\.options.stockSymbols))
+    }
+    .removeDuplicates().sink { [weak self] symbols in
       MainActor.assumeIsolated { self?.use(symbols) }
     }
     .store(in: &subscriptions)
@@ -42,19 +47,19 @@ final class StockService: ObservableObject {
     .store(in: &subscriptions)
   }
 
-  /// The widget calls this on appear/disappear.
-  func retain() {
-    users += 1
+  /// A widget calls this when it appears and when its symbols change.
+  func show(_ symbols: [String], in view: UUID) {
+    shown[view] = symbols
+    if timer == nil { updateTimer() } else { fetchDue() }
+  }
+
+  func hide(_ view: UUID) {
+    shown[view] = nil
     updateTimer()
   }
 
-  func release() {
-    users = max(0, users - 1)
-    updateTimer()
-  }
-
-  /// Asks for every symbol now, even with no widget on screen, so Settings can point out typos.
-  func check() {
+  /// Asks for a widget's symbols now, even when it isn't on screen, so Settings can point out typos.
+  func check(_ symbols: [String]) {
     symbols.forEach(fetch)
   }
 
@@ -63,18 +68,16 @@ final class StockService: ObservableObject {
     problems[symbol] != nil && failures[symbol, default: 0] >= 3
   }
 
-  private func use(_ new: [String]) {
+  private func use(_ new: Set<String>) {
     symbols = new
-    let keep = Set(new)
-    quotes = quotes.filter { keep.contains($0.key) }
-    problems = problems.filter { keep.contains($0.key) }
-    lastAttempt = lastAttempt.filter { keep.contains($0.key) }
-    failures = failures.filter { keep.contains($0.key) }
-    if timer != nil { fetchDue() }
+    quotes = quotes.filter { new.contains($0.key) }
+    problems = problems.filter { new.contains($0.key) }
+    lastAttempt = lastAttempt.filter { new.contains($0.key) }
+    failures = failures.filter { new.contains($0.key) }
   }
 
   private func updateTimer() {
-    guard users > 0, !TelemetryHub.shared.isSuspended else {
+    guard !shown.isEmpty, !TelemetryHub.shared.isSuspended else {
       timer?.invalidate()
       timer = nil
       return
@@ -91,7 +94,7 @@ final class StockService: ObservableObject {
 
   private func fetchDue() {
     let now = Date()
-    for symbol in symbols {
+    for symbol in Set(shown.values.joined()) {
       let delay = StockPolling.delay(
         isLive: quotes[symbol]?.isLive(at: now) ?? false,
         notFound: problems[symbol] == .notFound,

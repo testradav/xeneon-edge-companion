@@ -2,11 +2,9 @@ import Combine
 import EdgeCore
 import EventKit
 
-/// Events for the calendar widget from the Mac's Calendar accounts, read through EventKit and never
-/// changed. They are read again when EventKit reports a change, when the day turns and when another
-/// month is shown, only while the widget is on screen.
-@MainActor final class CalendarModel: ObservableObject {
-  static let shared = CalendarModel()
+/// Access to the Mac's Calendar accounts and their calendars, the same for every calendar widget.
+@MainActor final class CalendarAccounts: ObservableObject {
+  static let shared = CalendarAccounts()
 
   enum Access { case undecided, allowed, denied }
 
@@ -18,12 +16,91 @@ import EventKit
     let color: AgendaColor
   }
 
+  @Published private(set) var access = CalendarAccounts.currentAccess()
+  @Published private(set) var sources: [Source] = []
+
+  private let store = EKEventStore()
+  /// Reading events can take a while with many accounts; one queue keeps the reads in order.
+  private let queue = DispatchQueue(label: "EdgeCompanion.calendar", qos: .userInitiated)
+
+  private init() {}
+
+  /// Asks macOS the first time; once refused, only System Settings can allow it.
+  func requestAccess() {
+    updateAccess()
+    switch access {
+    case .allowed:
+      break
+    case .denied:
+      Permissions.openCalendarSettings()
+    case .undecided:
+      store.requestFullAccessToEvents { [weak self] _, error in
+        if let error { Log.info(.dashboard, "calendar access: \(error.localizedDescription)") }
+        DispatchQueue.main.async {
+          guard let self else { return }
+          // What the store read before access was given stays empty otherwise.
+          self.store.reset()
+          self.updateAccess()
+          self.loadSources()
+        }
+      }
+    }
+  }
+
+  func updateAccess() {
+    let now = Self.currentAccess()
+    if access != now { access = now }
+  }
+
+  private static func currentAccess() -> Access {
+    switch EKEventStore.authorizationStatus(for: .event) {
+    case .fullAccess: return .allowed
+    case .notDetermined: return .undecided
+    default: return .denied   // write-only access shows no events either
+    }
+  }
+
+  /// The calendars for Settings.
+  func loadSources() {
+    updateAccess()
+    guard access == .allowed else { return }
+    read { [weak self] store in
+      let sources = store.calendars(for: .event)
+        .map { Source(id: $0.calendarIdentifier, title: $0.title, account: $0.source?.title ?? "", color: CalendarModel.color($0)) }
+        .sorted { ($0.account, $0.title) < ($1.account, $1.title) }
+      DispatchQueue.main.async {
+        guard let self, self.sources != sources else { return }
+        self.sources = sources
+      }
+    }
+  }
+
+  /// Runs `body` with the event store on the queue the calendars are read on.
+  func read(_ body: @escaping @Sendable (EKEventStore) -> Void) {
+    let store = UncheckedStore(store)
+    queue.async { body(store.value) }
+  }
+
+  /// EKEventStore may be used off the main thread; it just isn't marked Sendable.
+  private struct UncheckedStore: @unchecked Sendable {
+    let value: EKEventStore
+    init(_ value: EKEventStore) { self.value = value }
+  }
+}
+
+/// One calendar widget's events, read through EventKit and never changed, and the month it shows.
+/// Events are read again when EventKit reports a change, when the day turns and when another month
+/// is shown, only while the widget is on screen.
+@MainActor final class CalendarModel: ObservableObject {
+  private static let instances = WidgetInstances<CalendarModel>()
+  static func of(_ slotID: UUID) -> CalendarModel { instances.of(slotID) { CalendarModel() } }
+  static func keep(_ placed: Set<UUID>) { instances.keep(placed) }
+
   /// Days the agenda looks ahead.
   static let agendaDays = 14
 
-  @Published private(set) var access = CalendarModel.currentAccess()
+  @Published private(set) var access = CalendarAccounts.shared.access
   @Published private(set) var events: [AgendaEvent] = []
-  @Published private(set) var sources: [Source] = []
   /// Any date in the month shown.
   @Published private(set) var month = Date()
   /// The day tapped in the month; nil shows what is coming up.
@@ -32,9 +109,9 @@ import EventKit
   /// Follows the system's first weekday, time zone and calendar.
   var calendar: Calendar { .autoupdatingCurrent }
 
-  private let store = EKEventStore()
-  /// Reading events can take a while with many accounts; one queue keeps the reads in order.
-  private let queue = DispatchQueue(label: "EdgeCompanion.calendar", qos: .userInitiated)
+  private let accounts = CalendarAccounts.shared
+  /// Calendars left out, by EventKit identifier.
+  private var hidden = Set<String>()
   private var users = 0
   private var generation = 0
   private var resetWork: DispatchWorkItem?
@@ -52,8 +129,8 @@ import EventKit
     .debounce(for: .milliseconds(400), scheduler: RunLoop.main)
     .sink { [weak self] _ in MainActor.assumeIsolated { self?.refresh() } }
     .store(in: &cancellables)
-    // `$settings` publishes before the change is stored, so the read waits for the next turn.
-    SettingsStore.shared.$settings.map(\.hiddenCalendars).removeDuplicates().dropFirst()
+    // `$access` publishes before the change is stored, so the read waits for the next turn.
+    accounts.$access.removeDuplicates().dropFirst()
       .receive(on: RunLoop.main)
       .sink { [weak self] _ in MainActor.assumeIsolated { self?.refresh() } }
       .store(in: &cancellables)
@@ -69,37 +146,10 @@ import EventKit
     users = max(0, users - 1)
   }
 
-  // MARK: Access
-
-  /// Asks macOS the first time; once refused, only System Settings can allow it.
-  func requestAccess() {
-    access = Self.currentAccess()
-    switch access {
-    case .allowed:
-      refresh()
-    case .denied:
-      Permissions.openCalendarSettings()
-    case .undecided:
-      store.requestFullAccessToEvents { [weak self] _, error in
-        if let error { Log.info(.dashboard, "calendar access: \(error.localizedDescription)") }
-        DispatchQueue.main.async {
-          guard let self else { return }
-          self.access = Self.currentAccess()
-          // What the store read before access was given stays empty otherwise.
-          self.store.reset()
-          self.refresh()
-          self.loadSources()
-        }
-      }
-    }
-  }
-
-  private static func currentAccess() -> Access {
-    switch EKEventStore.authorizationStatus(for: .event) {
-    case .fullAccess: return .allowed
-    case .notDetermined: return .undecided
-    default: return .denied   // write-only access shows no events either
-    }
+  func hide(_ calendars: [String]) {
+    guard hidden != Set(calendars) else { return }
+    hidden = Set(calendars)
+    refresh()
   }
 
   // MARK: Month
@@ -142,8 +192,8 @@ import EventKit
   // MARK: Reading
 
   private func refresh() {
-    let now = Self.currentAccess()
-    if access != now { access = now }
+    accounts.updateAccess()
+    if access != accounts.access { access = accounts.access }
     guard users > 0, !TelemetryHub.shared.isSuspended else { return }
     // The month left behind by the day turning; a month being browsed returns by itself.
     if resetWork == nil, !calendar.isDate(month, equalTo: Date(), toGranularity: .month) { month = Date() }
@@ -154,40 +204,16 @@ import EventKit
     let today = calendar.startOfDay(for: Date())
     let ahead = DateInterval(start: today, end: calendar.date(byAdding: .day, value: Self.agendaDays, to: today) ?? today)
     let shown = MonthGrid(containing: month, calendar: calendar).interval(calendar: calendar)
-    let hidden = Set(SettingsStore.shared.settings.hiddenCalendars)
-    let store = UncheckedStore(store)
+    let hidden = hidden
     generation += 1
     let current = generation
-    queue.async { [weak self] in
-      let loaded = Self.load([ahead, shown], hidden: hidden, from: store.value)
+    accounts.read { [weak self] store in
+      let loaded = Self.load([ahead, shown], hidden: hidden, from: store)
       DispatchQueue.main.async {
         guard let self, self.generation == current, self.events != loaded else { return }
         self.events = loaded
       }
     }
-  }
-
-  /// The calendars for Settings.
-  func loadSources() {
-    let now = Self.currentAccess()
-    if access != now { access = now }
-    guard access == .allowed else { return }
-    let store = UncheckedStore(store)
-    queue.async { [weak self] in
-      let sources = store.value.calendars(for: .event)
-        .map { Source(id: $0.calendarIdentifier, title: $0.title, account: $0.source?.title ?? "", color: Self.color($0)) }
-        .sorted { ($0.account, $0.title) < ($1.account, $1.title) }
-      DispatchQueue.main.async {
-        guard let self, self.sources != sources else { return }
-        self.sources = sources
-      }
-    }
-  }
-
-  /// EKEventStore may be used off the main thread; it just isn't marked Sendable.
-  private struct UncheckedStore: @unchecked Sendable {
-    let value: EKEventStore
-    init(_ value: EKEventStore) { self.value = value }
   }
 
   nonisolated private static func load(_ intervals: [DateInterval], hidden: Set<String>, from store: EKEventStore) -> [AgendaEvent] {
@@ -214,7 +240,7 @@ import EventKit
     event.attendees?.contains { $0.isCurrentUser && $0.participantStatus == .declined } ?? false
   }
 
-  nonisolated private static func color(_ calendar: EKCalendar?) -> AgendaColor {
+  nonisolated fileprivate static func color(_ calendar: EKCalendar?) -> AgendaColor {
     guard let color = calendar?.color?.usingColorSpace(.sRGB) else { return AgendaColor(red: 0.38, green: 0.65, blue: 0.98) }
     return AgendaColor(red: color.redComponent, green: color.greenComponent, blue: color.blueComponent)
   }

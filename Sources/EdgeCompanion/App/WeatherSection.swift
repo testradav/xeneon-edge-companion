@@ -1,52 +1,61 @@
 import EdgeCore
 import SwiftUI
 
-/// Settings → Dashboard → Weather: the place, found by name, and the unit.
+/// A weather widget's settings.
 struct WeatherSection: View {
-  @ObservedObject private var store = SettingsStore.shared
+  @Binding var options: WidgetOptions
+
+  var body: some View {
+    Section(tr("날씨 위젯", "Weather widget")) {
+      WeatherPlaceRows(options: $options)
+    }
+  }
+}
+
+/// The place, found by name, and the unit, for a weather widget or a clock showing the weather.
+struct WeatherPlaceRows: View {
+  @Binding var options: WidgetOptions
   @State private var query = ""
   @State private var results: [WeatherPlace] = []
   @State private var message: String?
   @State private var searching = false
 
   var body: some View {
-    Section(tr("날씨", "Weather")) {
-      LabeledContent(tr("지역", "Place")) {
-        if let place = store.settings.weatherPlace {
-          Text(Self.label(place)).lineLimit(1)
-          Button(tr("지우기", "Clear")) { store.settings.weatherPlace = nil }
-        } else {
-          Text(tr("선택 안 됨", "Not set")).foregroundStyle(.secondary)
-        }
+    LabeledContent(tr("지역", "Place")) {
+      if let place = options.weatherPlace {
+        Text(Self.label(place)).lineLimit(1)
+        Button(tr("지우기", "Clear")) { options.weatherPlace = nil }
+      } else {
+        Text(tr("선택 안 됨", "Not set")).foregroundStyle(.secondary)
       }
-      HStack {
-        TextField(tr("도시 검색", "Find a city"), text: $query, prompt: Text(tr("도시 이름이나 우편번호", "City name or postal code")))
-          .onSubmit(search)
-        Button(tr("검색", "Search"), action: search)
-          .disabled(searching || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-      }
-      ForEach(results, id: \.self) { place in
-        HStack {
-          Text(Self.label(place)).lineLimit(1)
-          Spacer()
-          Button(tr("선택", "Choose")) { choose(place) }
-        }
-      }
-      if let message { Text(message).font(.caption).foregroundStyle(.orange) }
-      Picker(tr("온도 단위", "Temperature unit"), selection: $store.settings.weatherUnit) {
-        Text(tr("시스템 설정", "System")).tag(WeatherUnit.system)
-        Text("°C").tag(WeatherUnit.celsius)
-        Text("°F").tag(WeatherUnit.fahrenheit)
-      }
-      HStack {
-        Text(tr("검색어와 고른 지역의 좌표를 Open-Meteo로 보내요. Mac의 위치는 쓰지 않아요.",
-                "Your search and the chosen place's coordinates are sent to Open-Meteo. The Mac's location isn't used."))
-          .foregroundStyle(.secondary)
-        Spacer()
-        Link(tr("날씨 데이터: Open-Meteo.com", "Weather data by Open-Meteo.com"), destination: URL(string: "https://open-meteo.com/")!)
-      }
-      .font(.caption)
     }
+    HStack {
+      TextField(tr("도시 검색", "Find a city"), text: $query, prompt: Text(tr("도시 이름이나 우편번호", "City name or postal code")))
+        .onSubmit(search)
+      Button(tr("검색", "Search"), action: search)
+        .disabled(searching || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+    ForEach(results, id: \.self) { place in
+      HStack {
+        Text(Self.label(place)).lineLimit(1)
+        Spacer()
+        Button(tr("선택", "Choose")) { choose(place) }
+      }
+    }
+    if let message { Text(message).font(.caption).foregroundStyle(.orange) }
+    Picker(tr("온도 단위", "Temperature unit"), selection: $options.weatherUnit) {
+      Text(tr("시스템 설정", "System")).tag(WeatherUnit.system)
+      Text("°C").tag(WeatherUnit.celsius)
+      Text("°F").tag(WeatherUnit.fahrenheit)
+    }
+    HStack {
+      Text(tr("검색어와 고른 지역의 좌표를 Open-Meteo로 보내요. Mac의 위치는 쓰지 않아요.",
+              "Your search and the chosen place's coordinates are sent to Open-Meteo. The Mac's location isn't used."))
+        .foregroundStyle(.secondary)
+      Spacer()
+      Link(tr("날씨 데이터: Open-Meteo.com", "Weather data by Open-Meteo.com"), destination: URL(string: "https://open-meteo.com/")!)
+    }
+    .font(.caption)
   }
 
   private func search() {
@@ -67,12 +76,12 @@ struct WeatherSection: View {
   }
 
   private func choose(_ place: WeatherPlace) {
-    store.settings.weatherPlace = place
+    options.weatherPlace = place
     results = []
     query = ""
   }
 
-  static func label(_ place: WeatherPlace) -> String {
+  nonisolated static func label(_ place: WeatherPlace) -> String {
     place.region.isEmpty ? place.name : "\(place.name) · \(place.region)"
   }
 }

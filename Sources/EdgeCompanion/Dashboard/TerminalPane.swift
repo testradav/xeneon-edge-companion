@@ -8,26 +8,46 @@ final class EdgeTerminalView: LocalProcessTerminalView, KeyboardFocusable {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// Owns the terminal process so it survives SwiftUI view rebuilds and dashboard hide/show.
+/// Owns one terminal widget's process so it survives SwiftUI view rebuilds and dashboard hide/show.
 /// Wraps the shell in a tmux session when available, so work keeps running across app restarts and
-/// the same session can be attached from any other terminal with `tmux -L edge attach -t edge`.
-/// It uses its own tmux server (`-L edge`) and config, leaving the user's tmux setup untouched.
-final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalViewDelegate {
-  static let shared = TerminalSession()
-  static let tmuxSessionName = "edge"
+/// the same session can be attached from any other terminal (`attachCommand`). All of them use the
+/// app's own tmux server (`-L edge`) and config, leaving the user's tmux setup untouched.
+@MainActor final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalViewDelegate {
   static let tmuxSocketName = "edge"
-  static var attachCommand: String { "tmux -L \(tmuxSocketName) attach -t \(tmuxSessionName)" }
+  static func attachCommand(_ session: String) -> String { "tmux -L \(tmuxSocketName) attach -t \(session)" }
+
+  private static let instances = WidgetInstances<TerminalSession>()
+
+  static func of(_ slot: WidgetSlot) -> TerminalSession {
+    instances.of(slot.id) { TerminalSession(slot.options) }
+  }
+
+  /// Applies the theme and each widget's own settings, and ends the terminals of removed widgets.
+  /// What runs inside tmux goes on there.
+  static func update(for settings: AppSettings) {
+    let slots = settings.pages.flatMap(\.slots).filter { $0.kind == .terminal }
+    instances.keep(Set(slots.map(\.id))).forEach { $0.hangUp() }
+    for slot in slots {
+      guard let session = instances.all[slot.id] else { continue }
+      session.configure(slot.options)
+      session.apply(.theme(settings.theme))
+    }
+  }
 
   @Published private(set) var isRunning = false
   @Published private(set) var title = "Terminal"
 
   let view: EdgeTerminalView
-  private var fontSize: CGFloat = 14
-  private var useTmux = true
+  private var fontSize: CGFloat
+  private var useTmux: Bool
+  private let tmuxSession: String
   private var theme: DashboardTheme?
 
-  override init() {
+  private init(_ options: WidgetOptions) {
     view = EdgeTerminalView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
+    fontSize = options.terminalFontSize
+    useTmux = options.terminalUseTmux
+    tmuxSession = options.terminalSession
     super.init()
     view.processDelegate = self
     apply(.theme(SettingsStore.shared.settings.theme))
@@ -42,12 +62,12 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalVie
     NSFont(name: "JetBrainsMonoNFM-Regular", size: size) ?? NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
   }
 
-  func configure(fontSize: CGFloat, useTmux: Bool) {
-    if fontSize != self.fontSize {
-      self.fontSize = fontSize
+  private func configure(_ options: WidgetOptions) {
+    if fontSize != options.terminalFontSize {
+      fontSize = options.terminalFontSize
       view.font = Self.terminalFont(size: fontSize)
     }
-    self.useTmux = useTmux
+    useTmux = options.terminalUseTmux
   }
 
   /// Colours from the dashboard theme, on the card's opaque colour so text stays sharp and
@@ -76,9 +96,9 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalVie
     let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
 
     if useTmux, let tmux = Self.findTmux(), let config = Self.writeTmuxConfig() {
-      let args = ["-L", Self.tmuxSocketName, "-f", config.path, "new-session", "-A", "-s", Self.tmuxSessionName]
+      let args = ["-L", Self.tmuxSocketName, "-f", config.path, "new-session", "-A", "-s", tmuxSession]
       view.startProcess(executable: tmux, args: args, environment: env + ["SHELL=\(shell)"], execName: "tmux", currentDirectory: home)
-      Log.info(.dashboard, "terminal started (tmux -L \(Self.tmuxSocketName), session '\(Self.tmuxSessionName)')")
+      Log.info(.dashboard, "terminal started (tmux -L \(Self.tmuxSocketName), session '\(tmuxSession)')")
     } else {
       // A leading dash makes the shell a login shell, like Terminal.app.
       let name = "-" + (shell as NSString).lastPathComponent
@@ -88,6 +108,13 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalVie
     isRunning = true
     let url = CTFontCopyAttribute(view.font as CTFont, kCTFontURLAttribute) as? URL
     Log.info(.dashboard, "terminal font \(view.font.fontName) from \(url?.path ?? "?")")
+  }
+
+  /// What closing a terminal window sends: an interactive shell ignores SIGTERM. A tmux client
+  /// only detaches.
+  private func hangUp() {
+    guard view.process.running else { return }
+    kill(view.process.shellPid, SIGHUP)
   }
 
   func restart() {
