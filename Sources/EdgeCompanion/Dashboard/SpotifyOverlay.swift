@@ -45,7 +45,7 @@ private struct SpotifySheet: View {
     }
     .padding(20)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous).fill(Theme.card))
+    .background(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous).fill(Theme.surface))
     .overlay(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous).strokeBorder(Theme.cardBorder, lineWidth: 1))
     .shadow(color: .black.opacity(0.4), radius: 24, y: 8)
   }
@@ -79,7 +79,7 @@ private struct SpotifySheet: View {
         .foregroundStyle(selected ? Color.black.opacity(0.9) : Theme.textPrimary)
         .padding(.horizontal, 22)
         .frame(height: 56)
-        .background(Capsule().fill(selected ? SpotifyStyle.green : Color.white.opacity(0.07)))
+        .background(Capsule().fill(selected ? SpotifyStyle.green : Theme.ink.opacity(0.07)))
         .contentShape(Capsule())
     }
     .buttonStyle(PressableStyle())
@@ -96,7 +96,7 @@ private struct SheetRoundButton: View {
         .font(.system(size: 22, weight: .bold))
         .foregroundStyle(Theme.textPrimary)
         .frame(width: 56, height: 56)
-        .background(Circle().fill(Color.white.opacity(0.08)))
+        .background(Circle().fill(Theme.ink.opacity(0.08)))
         .contentShape(Circle())
     }
     .buttonStyle(PressableStyle())
@@ -178,7 +178,7 @@ private struct LibraryPane: View {
                 }
                 .foregroundStyle(Theme.textSecondary)
                 .frame(maxWidth: .infinity).frame(height: 196)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.05)))
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.ink.opacity(0.05)))
                 .contentShape(Rectangle())
               }
               .buttonStyle(PressableStyle())
@@ -213,7 +213,7 @@ private struct LibraryTile: View {
         Text(item.subtitle).font(Theme.text(13.5, weight: .medium)).foregroundStyle(Theme.textSecondary).lineLimit(1)
       }
       .padding(10)
-      .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.04)))
+      .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.ink.opacity(0.04)))
       .contentShape(Rectangle())
     }
     .buttonStyle(PressableStyle())
@@ -227,7 +227,7 @@ private struct Cover: View {
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
     ZStack {
-      LinearGradient(colors: [Color.white.opacity(0.12), Color.white.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)
+      LinearGradient(colors: [Theme.ink.opacity(0.12), Theme.ink.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)
       if let url {
         AsyncImage(url: url) { phase in
           if let image = phase.image { image.resizable().interpolation(.high).aspectRatio(contentMode: .fill) }
@@ -241,7 +241,7 @@ private struct Cover: View {
   }
 
   private var placeholder: some View {
-    Image(systemName: symbol).font(.system(size: 34, weight: .semibold)).foregroundStyle(Color.white.opacity(0.3))
+    Image(systemName: symbol).font(.system(size: 34, weight: .semibold)).foregroundStyle(Theme.ink.opacity(0.3))
   }
 }
 
@@ -291,22 +291,22 @@ private struct DeviceTile: View {
         HStack {
           Image(systemName: SpotifyDeviceIcon.symbol(for: device.type))
             .font(.system(size: 38, weight: .semibold))
-            .foregroundStyle(device.isActive ? SpotifyStyle.green : Theme.textPrimary)
+            .foregroundStyle(device.isActive ? SpotifyStyle.greenText : Theme.textPrimary)
           Spacer()
           if device.isActive {
-            Image(systemName: "speaker.wave.2.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(SpotifyStyle.green)
+            Image(systemName: "speaker.wave.2.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(SpotifyStyle.greenText)
           }
         }
         Spacer(minLength: 0)
         Text(device.name).font(Theme.text(19, weight: .bold)).foregroundStyle(Theme.textPrimary).lineLimit(2)
         Text(device.isActive ? tr("지금 재생 중", "Playing here") : device.isRestricted ? tr("제어할 수 없음", "Can't be controlled") : SpotifyDeviceIcon.label(for: device.type))
           .font(Theme.text(14.5, weight: .semibold))
-          .foregroundStyle(device.isActive ? SpotifyStyle.green : Theme.textSecondary)
+          .foregroundStyle(device.isActive ? SpotifyStyle.greenText : Theme.textSecondary)
       }
       .padding(20)
       .frame(height: 190)
-      .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(device.isActive ? 0.09 : 0.05)))
-      .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(device.isActive ? SpotifyStyle.green : .clear, lineWidth: 2))
+      .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.ink.opacity(device.isActive ? 0.09 : 0.05)))
+      .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(device.isActive ? SpotifyStyle.greenText : .clear, lineWidth: 2))
       .contentShape(Rectangle())
       .opacity(device.isSelectable ? 1 : 0.45)
     }
@@ -331,7 +331,7 @@ private struct VolumePane: View {
       Text(device.name).font(Theme.text(14.5, weight: .medium)).foregroundStyle(Theme.textSecondary).lineLimit(1)
       GeometryReader { geo in
         ZStack(alignment: .leading) {
-          Capsule().fill(Color.white.opacity(0.12))
+          Capsule().fill(Theme.ink.opacity(0.12))
           Capsule().fill(SpotifyStyle.green).frame(width: max(14, geo.size.width * CGFloat(volume) / 100))
         }
         .frame(height: 14)
@@ -348,7 +348,7 @@ private struct VolumePane: View {
     }
     .padding(22)
     .frame(maxHeight: .infinity, alignment: .top)
-    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.05)))
+    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.ink.opacity(0.05)))
   }
 
   private func step(_ symbol: String, _ delta: Int, _ volume: Int) -> some View {
@@ -357,7 +357,7 @@ private struct VolumePane: View {
         .font(Theme.text(18, weight: .semibold))
         .foregroundStyle(Theme.textPrimary)
         .frame(maxWidth: .infinity).frame(height: 64)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.08)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.ink.opacity(0.08)))
         .contentShape(Rectangle())
     }
     .buttonStyle(PressableStyle())

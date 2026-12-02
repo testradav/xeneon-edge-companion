@@ -53,7 +53,7 @@ private struct SpotifyToast: View {
         .multilineTextAlignment(.center)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Capsule().fill(Color.black.opacity(0.78)))
+        .background(Capsule().fill(Theme.scrim.opacity(0.78)))
         .overlay(Capsule().strokeBorder(Theme.warning.opacity(0.5), lineWidth: 1))
         .contentShape(Capsule())
     }
@@ -70,6 +70,7 @@ struct SpotifyWebButtons: View {
   var size: CGFloat = 40
   var labeled = false
   @ObservedObject private var web = SpotifyWebAPI.shared
+  @ObservedObject private var spotify = SpotifyController.shared
 
   var body: some View {
     if web.isConnected {
@@ -94,8 +95,8 @@ struct SpotifyWebButtons: View {
             .frame(width: size, height: size)
         }
       }
-      .foregroundStyle(Color.white.opacity(0.88))
-      .background(Capsule().fill(Color.white.opacity(0.12)))
+      .foregroundStyle(spotify.ink.opacity(0.88))
+      .background(Capsule().fill(spotify.ink.opacity(0.12)))
       .contentShape(Capsule().inset(by: -6))
     }
     .buttonStyle(PressableStyle())
@@ -104,6 +105,13 @@ struct SpotifyWebButtons: View {
 
 enum SpotifyStyle {
   static let green = Color(red: 0.118, green: 0.843, blue: 0.376)
+  /// The green as text or an outline on a card; a light theme needs it darker.
+  static var greenText: Color { Theme.isLight ? Color(red: 0.05, green: 0.50, blue: 0.22) : green }
+}
+
+private extension SpotifyController {
+  /// Text and controls: white over the blurred artwork, the theme's own colour on a bare card.
+  var ink: Color { hasTrack && backdrop != nil ? .white : Theme.ink }
 }
 
 private struct SpotifyPlayerView: View {
@@ -296,13 +304,14 @@ private struct SpotifyAppIcon: View {
 /// A small green dot and "Spotify", so the card says what it is.
 private struct SpotifyBadge: View {
   let size: CGFloat
+  @ObservedObject private var spotify = SpotifyController.shared
 
   var body: some View {
     HStack(spacing: 6) {
       Circle().fill(SpotifyStyle.green).frame(width: size * 0.62, height: size * 0.62)
       Text("Spotify")
         .font(Theme.text(size, weight: .semibold))
-        .foregroundStyle(Color.white.opacity(0.6))
+        .foregroundStyle(spotify.ink.opacity(0.6))
     }
   }
 }
@@ -349,15 +358,15 @@ private struct SpotifyArtwork: View {
             .interpolation(.high)
             .aspectRatio(contentMode: .fill)
         } else {
-          LinearGradient(colors: [Color.white.opacity(0.13), Color.white.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)
+          LinearGradient(colors: [spotify.ink.opacity(0.13), spotify.ink.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)
           Image(systemName: "music.note")
             .font(.system(size: side * 0.3, weight: .semibold))
-            .foregroundStyle(Color.white.opacity(0.32))
+            .foregroundStyle(spotify.ink.opacity(0.32))
         }
       }
       .frame(width: side, height: side)
       .clipShape(shape)
-      .overlay(shape.strokeBorder(Color.white.opacity(0.09), lineWidth: 1))
+      .overlay(shape.strokeBorder(spotify.ink.opacity(0.09), lineWidth: 1))
       .shadow(color: .black.opacity(0.28), radius: side * 0.05, y: side * 0.02)
       .contentShape(shape)
     }
@@ -382,14 +391,14 @@ private struct SpotifyTitle: View {
       Text(track?.title.isEmpty == false ? track!.title : "Spotify")
         .font(Theme.text(titleSize, weight: .bold))
         .tracking(-0.3)
-        .foregroundStyle(Color.white.opacity(0.97))
+        .foregroundStyle(spotify.ink.opacity(0.97))
         .lineLimit(lines)
         .minimumScaleFactor(0.8)
         .multilineTextAlignment(textAlignment)
       if let artist = track?.artist, !artist.isEmpty {
         Text(artist)
           .font(Theme.text(artistSize, weight: .semibold))
-          .foregroundStyle(Color.white.opacity(0.74))
+          .foregroundStyle(spotify.ink.opacity(0.74))
           .lineLimit(1)
       }
     }
@@ -419,9 +428,9 @@ private struct SpotifyProgress: View {
     return VStack(spacing: 7) {
       GeometryReader { geo in
         ZStack(alignment: .leading) {
-          Capsule().fill(Color.white.opacity(0.16))
+          Capsule().fill(spotify.ink.opacity(0.16))
           Capsule()
-            .fill(Color.white.opacity(spotify.state == .playing ? 0.92 : 0.6))
+            .fill(spotify.ink.opacity(spotify.state == .playing ? 0.92 : 0.6))
             .frame(width: max(5, geo.size.width * fraction))
         }
         .frame(height: 5)
@@ -439,7 +448,7 @@ private struct SpotifyProgress: View {
         if duration > 0 { Text("-" + Self.clock(duration - position)) }
       }
       .font(Theme.number(12.5, weight: .semibold))
-      .foregroundStyle(Color.white.opacity(0.52))
+      .foregroundStyle(spotify.ink.opacity(0.52))
     }
     .animation(nil, value: position)
   }
@@ -499,7 +508,7 @@ private struct SpotifyVolumeControl: View {
       Text("\(percent)")
         .font(Theme.number(13, weight: .semibold))
         .monospacedDigit()
-        .foregroundStyle(Color.white.opacity(0.7))
+        .foregroundStyle(spotify.ink.opacity(0.7))
         .frame(width: 28, alignment: .trailing)
     }
     .frame(maxWidth: .infinity)
@@ -513,7 +522,7 @@ private struct SpotifyVolumeControl: View {
       Text("\(percent)")
         .font(Theme.number(14, weight: .semibold))
         .monospacedDigit()
-        .foregroundStyle(Color.white.opacity(0.8))
+        .foregroundStyle(spotify.ink.opacity(0.8))
         .frame(width: 28, alignment: .center)
       stepButton("plus") { apply(percent + 10, flush: true) }
     }
@@ -536,7 +545,7 @@ private struct SpotifyVolumeControl: View {
     return Button { apply(spotify.volumeAfterTogglingMute(current: percent), flush: true) } label: {
       Image(systemName: Self.speakerSymbol(volume: percent, muted: muted))
         .font(.system(size: size * 0.46, weight: .semibold))
-        .foregroundStyle(Color.white.opacity(muted ? 0.55 : 0.88))
+        .foregroundStyle(spotify.ink.opacity(muted ? 0.55 : 0.88))
         .frame(width: size, height: size)
         .contentShape(Rectangle().inset(by: -8))
     }
@@ -548,9 +557,9 @@ private struct SpotifyVolumeControl: View {
     Button(action: action) {
       Image(systemName: symbol)
         .font(.system(size: 14, weight: .bold))
-        .foregroundStyle(Color.white.opacity(0.88))
+        .foregroundStyle(spotify.ink.opacity(0.88))
         .frame(width: 32, height: 28)
-        .background(Capsule().fill(Color.white.opacity(0.12)))
+        .background(Capsule().fill(spotify.ink.opacity(0.12)))
         .contentShape(Capsule().inset(by: -6))
     }
     .buttonStyle(PressableStyle())
@@ -570,13 +579,14 @@ private struct SpotifyVolumeSlider: View {
   let onChange: (Int) -> Void
   let onFlush: (Int) -> Void
   @State private var dragging: Int?
+  @ObservedObject private var spotify = SpotifyController.shared
 
   var body: some View {
     let shown = dragging ?? percent
     GeometryReader { geo in
       let fraction = SpotifyVolume.fraction(fromPercent: shown)
       ZStack(alignment: .leading) {
-        Capsule().fill(Color.white.opacity(0.16))
+        Capsule().fill(spotify.ink.opacity(0.16))
         Capsule()
           .fill(SpotifyStyle.green)
           .frame(width: max(14, geo.size.width * fraction))
@@ -617,10 +627,10 @@ private struct SpotifyTransport: View {
       } label: {
         Label(tr("Spotify 제어 권한 켜기", "Allow controlling Spotify"), systemImage: "lock.fill")
           .font(Theme.text(14, weight: .semibold))
-          .foregroundStyle(Color.white.opacity(0.85))
+          .foregroundStyle(spotify.ink.opacity(0.85))
           .padding(.horizontal, 16)
           .frame(height: 40)
-          .background(Capsule().fill(Color.white.opacity(0.12)))
+          .background(Capsule().fill(spotify.ink.opacity(0.12)))
           .contentShape(Capsule())
       }
       .buttonStyle(PressableStyle())
@@ -646,12 +656,13 @@ private struct SpotifyTransportButton: View {
   let size: CGFloat
   var primary = false
   let action: () -> Void
+  @ObservedObject private var spotify = SpotifyController.shared
 
   var body: some View {
     Button(action: action) {
       Image(systemName: symbol)
         .font(.system(size: size * (primary ? 0.6 : 0.46), weight: .bold))
-        .foregroundStyle(Color.white.opacity(primary ? 0.96 : 0.86))
+        .foregroundStyle(spotify.ink.opacity(primary ? 0.96 : 0.86))
         .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
         .frame(width: size, height: size * 0.66)
         .contentShape(Rectangle().inset(by: -10))
@@ -666,12 +677,13 @@ private struct SpotifyModeButton: View {
   let size: CGFloat
   let on: Bool
   let action: () -> Void
+  @ObservedObject private var spotify = SpotifyController.shared
 
   var body: some View {
     Button(action: action) {
       Image(systemName: symbol)
         .font(.system(size: size * 0.6, weight: .bold))
-        .foregroundStyle(on ? SpotifyStyle.green : Color.white.opacity(0.6))
+        .foregroundStyle(on ? SpotifyStyle.green : spotify.ink.opacity(0.6))
         .frame(width: size, height: size * 0.9)
         .overlay(alignment: .bottom) {
           Circle().fill(SpotifyStyle.green).frame(width: 4, height: 4).offset(y: 6).opacity(on ? 1 : 0)

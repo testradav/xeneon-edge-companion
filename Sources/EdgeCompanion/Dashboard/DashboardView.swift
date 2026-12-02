@@ -32,9 +32,13 @@ struct DashboardView: View {
     }
     .overlay { SpotifyOverlay() }
     .overlay { NotificationOverlay() }
-    .background(Theme.background)
-    .preferredColorScheme(.dark)
-    .onAppear { terminal.configure(fontSize: s.terminalFontSize, useTmux: s.terminalUseTmux) }
+    .background(ThemeBackground(palette: ThemeStore.shared.palette))
+    .preferredColorScheme(Theme.colorScheme)
+    .onAppear {
+      terminal.configure(fontSize: s.terminalFontSize, useTmux: s.terminalUseTmux)
+      terminal.apply(.theme(s.theme))
+    }
+    .onChange(of: s.theme) { _, id in terminal.apply(.theme(id)) }
     .onChange(of: s.terminalFontSize) { _, size in terminal.configure(fontSize: size, useTmux: s.terminalUseTmux) }
     .onReceive(NotificationCenter.default.publisher(for: .edgeDashboardSwipe)) { note in
       guard let swipe = note.object as? DashboardSwipe else { return }
@@ -69,7 +73,7 @@ struct DashboardView: View {
       if count > 1, showDots {
         PageDots(count: count, current: current) { go(to: $0, count: count) }
           .padding(.horizontal, 10).padding(.vertical, 3)
-          .background(Capsule().fill(Color.black.opacity(0.55)))
+          .background(Capsule().fill(Theme.scrim.opacity(0.55)))
           .padding(.bottom, 1)
           .transition(.opacity)
       }

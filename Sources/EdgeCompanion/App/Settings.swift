@@ -179,6 +179,7 @@ struct AppSettings: Codable, Equatable {
   var ensureNativeResolution = true
 
   // Dashboard
+  var theme: DashboardTheme.ID = .midnight
   var terminalFontSize = 14.0
   var terminalUseTmux = true
   var pages: [DashboardPage] = DashboardPage.defaultPages
@@ -226,6 +227,7 @@ struct AppSettings: Codable, Equatable {
     dockLockEnabled = v(.dockLockEnabled, dockLockEnabled)
     evictWindows = v(.evictWindows, evictWindows)
     ensureNativeResolution = v(.ensureNativeResolution, ensureNativeResolution)
+    theme = v(.theme, theme)
     terminalFontSize = v(.terminalFontSize, terminalFontSize)
     terminalUseTmux = v(.terminalUseTmux, terminalUseTmux)
     pages = v(.pages, pages)
@@ -296,6 +298,7 @@ final class SettingsStore: ObservableObject {
   @Published var settings: AppSettings {
     didSet {
       guard settings != oldValue else { return }
+      ThemeStore.shared.select(settings.theme)
       save()
     }
   }
@@ -307,6 +310,7 @@ final class SettingsStore: ObservableObject {
     } else {
       settings = AppSettings()
     }
+    ThemeStore.shared.select(settings.theme)
   }
 
   func profile(for key: String) -> EdgeProfile {
