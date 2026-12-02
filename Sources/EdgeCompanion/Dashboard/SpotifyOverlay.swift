@@ -45,8 +45,8 @@ private struct SpotifySheet: View {
     }
     .padding(20)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous).fill(Theme.surface))
-    .overlay(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous).strokeBorder(Theme.cardBorder, lineWidth: 1))
+    .background(Theme.cardShape.fill(Theme.surface))
+    .overlay(CardEdge(frame: Theme.cardFrame).equatable())
     .shadow(color: .black.opacity(0.4), radius: 24, y: 8)
   }
 

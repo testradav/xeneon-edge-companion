@@ -19,7 +19,7 @@ final class EdgeTerminalView: LocalProcessTerminalView, KeyboardFocusable {
   private static let instances = WidgetInstances<TerminalSession>()
 
   static func of(_ slot: WidgetSlot) -> TerminalSession {
-    instances.of(slot.id) { TerminalSession(slot.options) }
+    instances.of(slot.id) { TerminalSession(slot) }
   }
 
   /// Applies the theme and each widget's own settings, and ends the terminals of removed widgets.
@@ -30,7 +30,7 @@ final class EdgeTerminalView: LocalProcessTerminalView, KeyboardFocusable {
     for slot in slots {
       guard let session = instances.all[slot.id] else { continue }
       session.configure(slot.options)
-      session.apply(.theme(settings.theme))
+      session.apply(.theme(settings.theme), cardOpacity: slot.cardOpacity ?? settings.themeOpacity)
     }
   }
 
@@ -42,15 +42,17 @@ final class EdgeTerminalView: LocalProcessTerminalView, KeyboardFocusable {
   private var useTmux: Bool
   private let tmuxSession: String
   private var theme: DashboardTheme?
+  private var isClear = false
 
-  private init(_ options: WidgetOptions) {
+  private init(_ slot: WidgetSlot) {
+    let options = slot.options, settings = SettingsStore.shared.settings
     view = EdgeTerminalView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
     fontSize = options.terminalFontSize
     useTmux = options.terminalUseTmux
     tmuxSession = options.terminalSession
     super.init()
     view.processDelegate = self
-    apply(.theme(SettingsStore.shared.settings.theme))
+    apply(.theme(settings.theme), cardOpacity: slot.cardOpacity ?? settings.themeOpacity)
     view.optionAsMetaKey = true
     view.font = Self.terminalFont(size: fontSize)
   }
@@ -70,12 +72,14 @@ final class EdgeTerminalView: LocalProcessTerminalView, KeyboardFocusable {
     useTmux = options.terminalUseTmux
   }
 
-  /// Colours from the dashboard theme, on the card's opaque colour so text stays sharp and
-  /// readable over a background image.
-  func apply(_ theme: DashboardTheme) {
-    guard theme != self.theme else { return }
+  /// Colours from the dashboard theme. The card is opaque, and so is the terminal on it, until the
+  /// user makes it see-through; then the terminal leaves its background to the card.
+  func apply(_ theme: DashboardTheme, cardOpacity: Double?) {
+    let isClear = (cardOpacity ?? 1) < 1
+    guard theme != self.theme || isClear != self.isClear else { return }
     self.theme = theme
-    view.nativeBackgroundColor = NSColor(theme.surface)
+    self.isClear = isClear
+    view.nativeBackgroundColor = NSColor(theme.surface).withAlphaComponent(isClear ? 0 : 1)
     view.nativeForegroundColor = NSColor(theme.terminalForeground)
     view.caretColor = NSColor(theme.accents.cpu)
     view.selectedTextBackgroundColor = NSColor(theme.terminalSelection)
@@ -209,6 +213,8 @@ struct TerminalCard: View {
   @ObservedObject var session: TerminalSession
 
   var body: some View {
+    // As little as the theme's frame leaves room for: every point is worth a bit of text.
+    let padding = max(10, (Theme.cardFrame.clearance + 2).rounded(.up))
     VStack(spacing: 0) {
       HStack(spacing: 8) {
         Circle().fill(session.isRunning ? Theme.cpu : Theme.textTertiary).frame(width: 8, height: 8)
@@ -224,14 +230,14 @@ struct TerminalCard: View {
             .foregroundStyle(Theme.cpu)
         }
       }
-      .padding(.horizontal, 16)
+      .padding(.horizontal, max(16, padding))
       .frame(height: 34)
       TerminalPane(session: session)
-        .padding(.horizontal, 10)
-        .padding(.bottom, 10)
+        .padding(.horizontal, padding)
+        .padding(.bottom, padding)
     }
-    .background(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous).fill(Theme.surface))
-    .overlay(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous).strokeBorder(Theme.cardBorder, lineWidth: 1))
-    .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
+    // Solid until the user makes it see-through: it is all small text.
+    .background(CardSurface(ownOpacity: 1))
+    .clipShape(Theme.cardShape)
   }
 }

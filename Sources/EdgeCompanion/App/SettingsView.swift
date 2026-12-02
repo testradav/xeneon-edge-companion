@@ -199,7 +199,7 @@ private struct ColorTab: View {
 
   var body: some View {
     Form {
-      ThemeSection(selection: $store.settings.theme)
+      ThemeSection(selection: $store.settings.theme, opacities: $store.settings.cardOpacities)
       if let d = model.edgeState.display {
         Section(tr("패널 화이트 밸런스 (DDC 하드웨어 게인)", "Panel white balance (DDC hardware gains)")) {
           LabeledContent(tr("현재 패널 값", "Panel now"), value: panelText)
@@ -292,6 +292,7 @@ private struct DashboardTab: View {
       if let slot = model.selectedWidget.flatMap(store.settings.widget) {
         // A new identity per widget: what is typed for one must not carry over to the next.
         WidgetSection(slot: slot, store: store).id(slot.id)
+        if slot.kind.hasCardBackground { WidgetBackgroundSection(slot: slot, store: store) }
       }
       Section(tr("알림", "Notifications")) {
         Toggle(tr("Mac 알림을 Edge에 띄우기", "Show Mac notifications on the Edge"), isOn: $store.settings.notificationsEnabled)
@@ -327,7 +328,8 @@ private struct WidgetSection: View {
     case .aiUsage: UsageSection()
     case .discord: DiscordSection(store: store)
     case .spotify: SpotifySection(store: store)
-    case .cpu, .gpu, .memory, .network, .sensors, .battery, .system, .timer, .volume, .sleep, .homeTemperature, .spacer:
+    case .cpu, .gpu, .memory, .network, .sensors, .battery, .system, .timer, .volume, .sleep, .homeTemperature: EmptyView()
+    case .spacer:
       Section(slot.kind.title) {
         Text(tr("이 위젯은 크기와 위치 말고는 설정이 없어요.", "This widget has no settings besides its size and place."))
           .font(.caption).foregroundStyle(.secondary)
@@ -336,7 +338,26 @@ private struct WidgetSection: View {
   }
 }
 
+/// How see-through one widget's card is, whatever the theme.
+private struct WidgetBackgroundSection: View {
+  let slot: WidgetSlot
+  @ObservedObject var store: SettingsStore
+
+  var body: some View {
+    Section(tr("\(slot.kind.title) 배경", "\(slot.kind.title) background")) {
+      TransparencyRow(opacity: store.settings.cardOpacity(of: slot), isChanged: slot.cardOpacity != nil, reset: tr("테마대로", "Same as theme")) {
+        store.settings[opacityOf: slot.id] = $0
+      }
+      Text(tr("이 위젯에만 적용돼요. 모든 위젯의 투명도는 색상 탭에서 바꿔요.", "For this widget only, in every theme. The Color tab sets all the widgets at once."))
+        .font(.caption).foregroundStyle(.secondary)
+    }
+  }
+}
+
 extension WidgetKind {
+  /// Whether the widget shows the theme's card; a web page covers all of it.
+  var hasCardBackground: Bool { self != .spacer && self != .web }
+
   var title: String {
     switch self {
     case .terminal: return tr("터미널", "Terminal")

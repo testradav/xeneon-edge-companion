@@ -2,25 +2,25 @@ import AppKit
 import EdgeCore
 import SwiftUI
 
-/// The back of a widget: its own settings, then its size and place on the page. The same settings
+/// The back of a widget: its own settings, then its background, size and place on the page. The same settings
 /// are in the Settings window; changes here apply at once.
 struct WidgetSettingsSide: View {
   let slot: WidgetSlot
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
+    let shape = Theme.cardShape
     VStack(spacing: 14) {
       header
       GeometryReader { geo in
         if slot.kind.hasOwnSettings, geo.size.width > 1000 {
           HStack(alignment: .top, spacing: 24) {
             scroll { WidgetOwnSettings(slot: slot) }
-            scroll { PlacementSettings(slot: slot) }
+            scroll { GeneralSettings(slot: slot) }
           }
         } else {
           scroll {
             if slot.kind.hasOwnSettings { WidgetOwnSettings(slot: slot) }
-            PlacementSettings(slot: slot)
+            GeneralSettings(slot: slot)
           }
         }
       }
@@ -29,7 +29,7 @@ struct WidgetSettingsSide: View {
     // Opaque: in themes with see-through cards the neighbours it covers would show.
     .background(shape.fill(Theme.surface))
     .clipShape(shape)
-    .overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1))
+    .overlay(CardEdge(frame: Theme.cardFrame).equatable())
     .shadow(color: .black.opacity(0.4), radius: 24, y: 8)
   }
 
@@ -54,7 +54,7 @@ struct WidgetSettingsSide: View {
 }
 
 extension WidgetKind {
-  /// Whether the widget has settings besides its size and place.
+  /// Whether the widget has settings besides its background, size and place.
   var hasOwnSettings: Bool {
     switch self {
     case .clock, .weather, .stocks, .calendar, .web, .media, .terminal, .launcher, .aiUsage, .discord, .spotify: return true
@@ -98,7 +98,38 @@ private struct OpenSettingsButton: View {
   }
 }
 
-// MARK: - Size and place
+// MARK: - Background, size and place
+
+private struct GeneralSettings: View {
+  let slot: WidgetSlot
+
+  var body: some View {
+    if slot.kind.hasCardBackground { BackgroundSettings(slot: slot) }
+    PlacementSettings(slot: slot)
+  }
+}
+
+private struct BackgroundSettings: View {
+  let slot: WidgetSlot
+  @ObservedObject private var store = SettingsStore.shared
+
+  var body: some View {
+    // Tenths, from 0 for solid to 10 for clear; the theme's own may lie between two.
+    let tenths = (1 - store.settings.cardOpacity(of: slot)) * 10
+    TouchGroup(title: tr("배경", "Background")) {
+      TouchStepper(title: tr("투명도", "Transparency"), value: Format.percent(tenths / 10),
+                   less: tenths > 0.01 ? { set((tenths - 0.01).rounded(.up) - 1) } : nil,
+                   more: tenths < 9.99 ? { set((tenths + 0.01).rounded(.down) + 1) } : nil)
+      if slot.cardOpacity != nil {
+        TouchButton(title: tr("테마대로", "Same as theme"), symbol: "arrow.uturn.backward") { store.settings[opacityOf: slot.id] = nil }
+      }
+    }
+  }
+
+  private func set(_ tenths: Double) {
+    store.settings[opacityOf: slot.id] = (10 - min(max(tenths, 0), 10)) / 10
+  }
+}
 
 private struct PlacementSettings: View {
   let slot: WidgetSlot

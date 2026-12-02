@@ -109,9 +109,19 @@ struct PageGrid: View {
         ForEach(placements.map { (slot: page.slots[$0.index], placement: $0) }, id: \.slot.id) { slot, p in
           let frame = cells.frame(p)
           let turned = slot.id == flip.slotID
+          if slot.kind != .spacer {
+            // Below all the widgets: cast over a neighbour it would dirty that one's edge.
+            CardShadow(frame: Theme.cardFrame).equatable()
+              .frame(width: floor(frame.width), height: floor(frame.height))
+              .modifier(CardSide(angle: turned ? 180 : 0))
+              .offset(x: floor(frame.minX), y: floor(frame.minY))
+              .zIndex(-1)
+          }
           WidgetHost(slot: slot)
+            .environment(\.cardOpacity, slot.cardOpacity ?? ThemeStore.shared.cardOpacity)
             .frame(width: floor(frame.width), height: floor(frame.height))
             .clipped()
+            .overlay { if slot.kind != .spacer { CardEdge(frame: Theme.cardFrame).equatable() } }
             // Turned over, the widget stays in place behind its settings, so it keeps its state.
             .modifier(CardSide(angle: turned ? 180 : 0))
             .allowsHitTesting(!turned)
