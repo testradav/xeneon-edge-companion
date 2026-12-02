@@ -298,6 +298,7 @@ private struct DashboardTab: View {
         LayoutEditor(store: store)
       }
       UsageSection()
+      WeatherSection()
       WebPageSection(store: store)
       DiscordSection(store: store)
       SpotifySection(store: store)
@@ -360,6 +361,7 @@ extension WidgetKind {
     case .timer: return tr("타이머", "Timer")
     case .volume: return tr("볼륨", "Volume")
     case .sleep: return tr("잠자기", "Sleep")
+    case .weather: return tr("날씨", "Weather")
     case .discord: return "Discord"
     case .spotify: return "Spotify"
     case .homeTemperature: return tr("실내 온도", "Room temperature")

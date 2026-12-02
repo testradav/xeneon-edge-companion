@@ -17,6 +17,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   case clock, cpu, gpu, memory, network, sensors, battery, launcher, system, aiUsage, timer, volume
   /// Keep-awake durations and a sleep button.
   case sleep
+  /// Current weather and forecast for a chosen place.
+  case weather
   /// Discord voice: on a call or not, and with a linked app, who is in it.
   case discord
   /// Spotify's current track with artwork and playback controls.
@@ -46,6 +48,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   var initialSize: WidgetSize {
     switch self {
     case .terminal: return WidgetSize(columns: 4, rows: 2)
+    case .weather: return .wide
     case .spotify: return .wide
     default: return .small
     }
@@ -211,6 +214,9 @@ struct AppSettings: Codable, Equatable {
   var homeTemperatureAutoRefresh = true
   var homeTemperatureShortcut = ""
   var homeTemperatureLabel = ""
+  /// Place shown by the weather widget, picked from a search in Settings.
+  var weatherPlace: WeatherPlace?
+  var weatherUnit: WeatherUnit = .system
   /// The user's own Discord application for the RPC link; its secret is in the keychain.
   var discordClientID = ""
   /// The user's own Spotify app for the optional Web API link (PKCE, no secret); tokens are in the keychain.
@@ -278,6 +284,8 @@ struct AppSettings: Codable, Equatable {
     homeTemperatureAutoRefresh = v(.homeTemperatureAutoRefresh, homeTemperatureAutoRefresh)
     homeTemperatureShortcut = v(.homeTemperatureShortcut, homeTemperatureShortcut)
     homeTemperatureLabel = v(.homeTemperatureLabel, homeTemperatureLabel)
+    weatherPlace = v(.weatherPlace, weatherPlace)
+    weatherUnit = v(.weatherUnit, weatherUnit)
     discordClientID = v(.discordClientID, discordClientID)
     spotifyClientID = v(.spotifyClientID, spotifyClientID)
     notificationsEnabled = v(.notificationsEnabled, notificationsEnabled)
