@@ -71,6 +71,7 @@ Give that command a 600000 ms timeout; it waits up to 9 minutes. If it stops bec
 4. Adapt the widget to the fork in a separate commit, only where needed:
    - whites and blacks become `Theme.ink.opacity(…)` and `Theme.scrim`, and text on accents `Theme.onAccent`
    - inside a `Canvas`, read tokens in `body` first so theme changes redraw it
+   - add the kind to `WidgetKind.hasOwnSettings` in `Dashboard/WidgetSettingsSide.swift` (an exhaustive switch), and if it has settings, to `WidgetOwnSettings` so they can be edited on the Edge
    - set `initialSize` (and `minimumSize` if it needs one), and make it look right at sizes up to 8 × 2
 5. `scripts/test.sh` passes.
 6. `${CLAUDE_SKILL_DIR}/scripts/combined.sh install <slug>` (600000 ms timeout). It checks that the build contains what is live and every widget the user has placed, backs up the settings, installs, and verifies. If it prints `STOP`, fix the cause or report it. Don't work around a check, and don't call `build-app.sh --install` yourself.
