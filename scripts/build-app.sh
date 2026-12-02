@@ -47,6 +47,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>Shows what Apple Music or Spotify is playing on the Edge, with its artwork and playback controls.</string>
   <key>NSPhotoLibraryUsageDescription</key><string>Shows the album you pick from Photos as a slideshow on the Edge.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Shows your upcoming events on the Edge. Events are only read, never changed.</string>
   <key>NSHumanReadableCopyright</key><string>Unofficial companion app for the Corsair XENEON EDGE. MIT License.</string>
 </dict>
 </plist>

@@ -27,6 +27,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   case stocks
   /// Indoor temperature read through a user-selected Apple Home shortcut.
   case homeTemperature
+  /// Upcoming events and a month from the Mac's Calendar accounts.
+  case calendar
   /// One full-height terminal, at least two columns wide.
   case terminal
   /// A web page (address in `AppSettings.webURL`).
@@ -52,6 +54,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case .terminal: return WidgetSize(columns: 4, rows: 2)
     case .weather: return .wide
     case .spotify: return .wide
+    case .calendar: return .wide
     default: return .small
     }
   }
@@ -226,6 +229,8 @@ struct AppSettings: Codable, Equatable {
   var spotifyClientID = ""
   /// Yahoo Finance symbols shown by the stocks widget, in order.
   var stockSymbols = ["^GSPC", "^IXIC", "AAPL", "MSFT", "NVDA"]
+  /// Calendars the calendar widget leaves out, by EventKit identifier.
+  var hiddenCalendars: [String] = []
   /// Show each Mac notification banner across the dashboard for a moment.
   var notificationsEnabled = false
   /// Media widget files by slot id (uuidString).
@@ -295,6 +300,7 @@ struct AppSettings: Codable, Equatable {
     discordClientID = v(.discordClientID, discordClientID)
     spotifyClientID = v(.spotifyClientID, spotifyClientID)
     stockSymbols = StockSymbols.clean(v(.stockSymbols, stockSymbols))
+    hiddenCalendars = v(.hiddenCalendars, hiddenCalendars)
     notificationsEnabled = v(.notificationsEnabled, notificationsEnabled)
     mediaItems = v(.mediaItems, mediaItems)
     photoAlbums = v(.photoAlbums, photoAlbums)

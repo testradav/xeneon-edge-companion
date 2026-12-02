@@ -327,6 +327,7 @@ extension WidgetKind {
     case .spotify: return "music.note"
     case .stocks: return "chart.line.uptrend.xyaxis"
     case .homeTemperature: return "thermometer.medium"
+    case .calendar: return "calendar"
     case .web: return "globe"
     case .media: return "photo.on.rectangle.angled"
     case .spacer: return "square.dashed"

@@ -38,6 +38,10 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   cryptocurrencies, set as Yahoo Finance symbols in Settings → Dashboard → Stocks widget. A few
   symbols show as large tiles, more as a list, and more than fit on further pages. No account or
   key is needed; prices may be delayed.
+- A calendar widget: what's coming up in the next two weeks and a month with each day's events,
+  from the accounts in the Mac's Calendar app (iCloud, Google, Exchange and others). Tap a day for
+  its events, tap an event to open Calendar. Calendars can be left out in Settings → Dashboard →
+  Calendar widget.
 - A web page widget showing any address you set, with logins kept between launches.
 - Photo and video widgets (as many as you like): a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume. Or an album or
@@ -110,6 +114,7 @@ Permissions requested on first launch:
 | Automation (Music) | Artwork, position and playback buttons for Apple Music. Asked the first time music plays; without it the track still shows |
 | Automation (Spotify) | Artwork, position, playback buttons and volume for the Spotify widget. Asked the first time the widget sees Spotify running; without it the track still shows after the next change |
 | Photos | Media widgets showing a Photos album. Asked the first time you click "Photos album…" |
+| Calendars | The calendar widget's events. Asked when you tap Allow on the widget or in Settings; without it the month still shows |
 
 ## Usage
 
@@ -217,6 +222,8 @@ MonitorControl.
   account or cookies: every minute while a market is open and every 15 minutes otherwise, only while the
   widget is on screen, plus once when you apply new symbols in Settings. The endpoint is
   undocumented and could change.
+- Calendar events are read through Apple's EventKit, only while the calendar widget is on screen.
+  They stay on this Mac and are never changed.
 - Connecting Claude Code rewrites `~/.claude/settings.json` after saving a timestamped backup next
   to it. Disconnect removes the entry.
 - Without the Codex CLI, the newest Codex session log is read for its `rate_limits` record only.
