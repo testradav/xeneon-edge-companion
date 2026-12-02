@@ -71,6 +71,8 @@ Give that command a 600000 ms timeout; it waits up to 9 minutes. If it stops bec
 4. Adapt the widget to the fork in a separate commit, only where needed:
    - whites and blacks become `Theme.ink.opacity(…)` and `Theme.scrim`, and text on accents `Theme.onAccent`
    - inside a `Canvas`, read tokens in `body` first so theme changes redraw it
+   - any widget can be placed several times, each with its own settings. Move the widget's `AppSettings` fields into `WidgetOptions` (default plus lenient decode), add the kind to `WidgetKind.usesOptions`, pass `slot.options` in `WidgetHost`, and give models that hold state one instance per widget (see `WidgetInstances.swift`). Accounts and tokens stay shared. Compare with how `.stocks` does it
+   - if it has settings, its section takes `@Binding var options: WidgetOptions`, next to `StocksSection(options:)` in `App/SettingsView.swift`
    - add the kind to `WidgetKind.hasOwnSettings` in `Dashboard/WidgetSettingsSide.swift` (an exhaustive switch), and if it has settings, to `WidgetOwnSettings` so they can be edited on the Edge
    - set `initialSize` (and `minimumSize` if it needs one), and make it look right at sizes up to 8 × 2
 5. `scripts/test.sh` passes.
