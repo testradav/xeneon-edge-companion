@@ -5,13 +5,16 @@ import SwiftUI
 struct StocksWidget: View {
   let id: UUID
   let size: WidgetSize
-  @ObservedObject private var store = SettingsStore.shared
+  let symbols: [String]
   @ObservedObject private var service = StockService.shared
+  /// Not the slot's id: while a page slides back in, the widget can be on screen twice for a moment.
+  @State private var viewID = UUID()
 
   var body: some View {
-    StocksBoard(id: id, maxColumns: size.columns, symbols: store.settings.stockSymbols, service: service)
-      .onAppear { service.retain() }
-      .onDisappear { service.release() }
+    StocksBoard(id: id, maxColumns: size.columns, symbols: symbols, service: service)
+      .onAppear { service.show(symbols, in: viewID) }
+      .onChange(of: symbols) { _, new in service.show(new, in: viewID) }
+      .onDisappear { service.hide(viewID) }
   }
 }
 
@@ -31,7 +34,7 @@ struct StocksBoard: View {
   var body: some View {
     if symbols.isEmpty {
       WidgetCard {
-        Text(tr("설정 → 대시보드에서 종목을 추가하세요", "Add symbols in Settings → Dashboard"))
+        Text(tr("설정 → 대시보드에서 이 위젯을 누르고 종목을 추가하세요", "Click this widget in Settings → Dashboard and add symbols"))
           .font(Theme.text(14.5, weight: .semibold))
           .foregroundStyle(Theme.textSecondary)
           .frame(maxWidth: .infinity, maxHeight: .infinity)

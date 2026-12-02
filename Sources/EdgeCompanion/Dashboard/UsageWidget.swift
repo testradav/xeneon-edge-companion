@@ -4,13 +4,15 @@ import SwiftUI
 
 /// AI usage limits, one page per engine (Claude Code, Codex, Grok). Swipe the widget or tap its dots
 /// to change engine; each page uses the whole card for that engine's windows, reset times and plan.
-/// Engines whose CLI isn't installed have no page, and the page last viewed is remembered.
+/// Engines whose CLI isn't installed have no page, and each widget remembers the page last viewed.
 struct UsageWidget: View {
   let id: UUID
   @ObservedObject private var service = UsageService.shared
   @ObservedObject private var pager = TilePager.shared
 
+  /// Also the key from when there was only one usage widget; a new widget starts on its page.
   private static let savedKey = "pro.seol.EdgeCompanion.usageEngine"
+  private var widgetKey: String { "\(Self.savedKey).\(id.uuidString)" }
 
   private var engines: [UsageEngine] {
     var hidden = Set<UsageEngine>()
@@ -26,13 +28,13 @@ struct UsageWidget: View {
     }
     .onAppear {
       service.retain(.aiUsage)
-      let saved = UserDefaults.standard.string(forKey: Self.savedKey)
+      let saved = UserDefaults.standard.string(forKey: widgetKey) ?? UserDefaults.standard.string(forKey: Self.savedKey)
       let index = UsagePageModel.restoredIndex(saved: saved, engines: engines)
       if index > 0 { pager.show(id, page: index) }
     }
     .onDisappear { service.release(.aiUsage) }
     .onChange(of: pager.page(of: id)) { _, page in
-      UserDefaults.standard.set(UsagePageModel.engine(at: page, in: engines).rawValue, forKey: Self.savedKey)
+      UserDefaults.standard.set(UsagePageModel.engine(at: page, in: engines).rawValue, forKey: widgetKey)
     }
     .onChange(of: engines) { old, new in
       // A page appeared or went away: keep the same engine on screen.

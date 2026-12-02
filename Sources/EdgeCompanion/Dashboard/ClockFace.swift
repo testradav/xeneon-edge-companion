@@ -4,25 +4,40 @@ import SwiftUI
 /// The clock widget's own page: the time in the style picked in Settings, the date, and as many
 /// world clocks and details as the card has room for.
 struct ClockFace: View {
-  @ObservedObject private var store = SettingsStore.shared
-  @ObservedObject private var weather = WeatherModel.shared
+  let options: WidgetOptions
 
   var body: some View {
-    let options = store.settings.clock
-    let place = store.settings.weatherPlace
+    // The forecast is only fetched while something on the clock uses it.
+    if let place = options.weatherPlace, options.clock.details.contains(.weather) {
+      ForecastClock(options: options, weather: .at(place)).id(place)
+    } else {
+      TickingClock(options: options)
+    }
+  }
+}
+
+private struct ForecastClock: View {
+  let options: WidgetOptions
+  @ObservedObject var weather: WeatherModel
+
+  var body: some View {
+    TickingClock(options: options, forecast: weather.forecast, outdated: weather.failed && weather.isStale)
+      .onAppear { weather.retain() }
+      .onDisappear { weather.release() }
+  }
+}
+
+private struct TickingClock: View {
+  let options: WidgetOptions
+  var forecast: WeatherForecast?
+  var outdated = false
+
+  var body: some View {
     // Aligned to the minute, so a clock without seconds still turns on time.
     let start = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 60).rounded(.down) * 60)
-    TimelineView(.periodic(from: start, by: options.showSeconds ? 1 : 60)) { context in
-      ClockContent(options: options, now: context.date, place: place, forecast: weather.forecast,
-                   fahrenheit: store.settings.weatherUnit.isFahrenheit, outdated: weather.failed && weather.isStale)
-    }
-    .background {
-      // The forecast is only fetched while something on the clock uses it.
-      if place != nil, options.details.contains(.weather) {
-        Color.clear
-          .onAppear { weather.retain() }
-          .onDisappear { weather.release() }
-      }
+    TimelineView(.periodic(from: start, by: options.clock.showSeconds ? 1 : 60)) { context in
+      ClockContent(options: options.clock, now: context.date, place: options.weatherPlace, forecast: forecast,
+                   fahrenheit: options.weatherUnit.isFahrenheit, outdated: outdated)
     }
   }
 }

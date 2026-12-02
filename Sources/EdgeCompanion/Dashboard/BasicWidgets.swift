@@ -6,14 +6,14 @@ import SwiftUI
 /// the front; it steps back when playback stops or stays paused for a while.
 struct ClockWidget: View {
   let id: UUID
-  var size: WidgetSize = .small
+  let options: WidgetOptions
   @ObservedObject private var music = MusicController.shared
 
   var body: some View {
     PagedCard(id: id, count: music.isActive ? 2 : 1) { page in
       if page == 1 { NowPlayingBackdrop() }
     } content: { page in
-      if page == 1 { NowPlayingView() } else { ClockFace() }
+      if page == 1 { NowPlayingView() } else { ClockFace(options: options) }
     }
     .onAppear {
       music.start()
@@ -123,19 +123,19 @@ enum Launcher {
     return image
   }
 
-  /// Asks for apps on the main display and adds them to the launcher.
-  @MainActor static func addApps() {
+  /// Asks for apps on the main display.
+  @MainActor static func pickApps() -> [LauncherItem] {
     let panel = NSOpenPanel()
     panel.allowedContentTypes = [.application]
     panel.directoryURL = URL(fileURLWithPath: "/Applications")
     panel.allowsMultipleSelection = true
-    guard panel.runOnMainDisplay() == .OK else { return }
-    for url in panel.urls {
+    guard panel.runOnMainDisplay() == .OK else { return [] }
+    return panel.urls.map { url in
       let bundle = Bundle(url: url)
       let title = (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
         ?? (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
         ?? url.deletingPathExtension().lastPathComponent
-      SettingsStore.shared.settings.launcherItems.append(LauncherItem(title: title, target: bundle?.bundleIdentifier ?? url.path))
+      return LauncherItem(title: title, target: bundle?.bundleIdentifier ?? url.path)
     }
   }
 

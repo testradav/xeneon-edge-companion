@@ -65,20 +65,22 @@ extension WidgetKind {
 
 private struct WidgetOwnSettings: View {
   let slot: WidgetSlot
+  @ObservedObject private var store = SettingsStore.shared
 
   var body: some View {
+    let options = $store.settings[widget: slot.id]
     switch slot.kind {
-    case .clock: ClockSettings()
-    case .weather: WeatherSettings()
-    case .stocks: StocksSettings()
-    case .calendar: CalendarSettings()
-    case .web: WebSettings()
+    case .clock: ClockSettings(options: options)
+    case .weather: WeatherSettings(options: options)
+    case .stocks: StocksSettings(options: options)
+    case .calendar: CalendarSettings(options: options)
+    case .web: WebSettings(slotID: slot.id, options: options)
     case .media: MediaSettings(slotID: slot.id)
-    case .terminal: TerminalSettings()
-    case .launcher: LauncherSettings()
+    case .terminal: TerminalSettings(options: options)
+    case .launcher: LauncherSettings(options: options)
     case .aiUsage: UsageSettings()
-    case .discord: DiscordSettings()
-    case .spotify: SpotifySettings()
+    case .discord: DiscordSettings(slotID: slot.id)
+    case .spotify: SpotifySettings(slotID: slot.id)
     default: EmptyView()
     }
   }
@@ -86,10 +88,12 @@ private struct WidgetOwnSettings: View {
 
 /// For steps that need a browser, pasted keys or a Mac-sized list.
 private struct OpenSettingsButton: View {
+  let slotID: UUID
+
   var body: some View {
     TouchButton(title: tr("Mac에서 설정 열기", "Open Settings on the Mac"), symbol: "macwindow") {
       WidgetFlip.releaseKeyboard()
-      (NSApp.delegate as? AppDelegate)?.showSettings()
+      (NSApp.delegate as? AppDelegate)?.showSettings(widget: slotID)
     }
   }
 }
@@ -146,32 +150,36 @@ private struct PlacementSettings: View {
 // MARK: - Clock
 
 private struct ClockSettings: View {
-  @ObservedObject private var store = SettingsStore.shared
+  @Binding var options: WidgetOptions
   @State private var addingZone = false
   @State private var region: String?
 
   var body: some View {
-    let clock = store.settings.clock
+    let clock = options.clock
     TouchGroup(title: tr("시계", "Clock")) {
-      TouchChoice(tr("모양", "Style"), options: ClockStyle.allCases.map { ($0.title, $0) }, selection: $store.settings.clock.style)
+      TouchChoice(tr("모양", "Style"), options: ClockStyle.allCases.map { ($0.title, $0) }, selection: $options.clock.style)
       TouchChoice(tr("시간 형식", "Hours"), options: [
         (tr("시스템 설정", "System"), ClockHours.system), (tr("12시간", "12-hour"), .twelve), (tr("24시간", "24-hour"), .twentyFour),
-      ], selection: $store.settings.clock.hours)
-      TouchToggle(title: tr("초 표시", "Show seconds"), isOn: $store.settings.clock.showSeconds)
-      TouchToggle(title: tr("날짜 표시", "Show the date"), isOn: $store.settings.clock.showDate)
+      ], selection: $options.clock.hours)
+      TouchToggle(title: tr("초 표시", "Show seconds"), isOn: $options.clock.showSeconds)
+      TouchToggle(title: tr("날짜 표시", "Show the date"), isOn: $options.clock.showDate)
     }
     TouchGroup(title: tr("함께 표시", "Also show")) {
       ForEach(ClockDetail.allCases, id: \.self) { detail in
         TouchToggle(title: detail.title, isOn: shows(detail))
       }
-      if store.settings.weatherPlace == nil, !clock.details.isDisjoint(with: [.weather, .sun]) {
-        TouchNote(tr("날씨와 일출·일몰은 지역을 골라야 나와요.", "Weather, sunrise and sunset appear once a place is set."))
-        PlaceSearch()
+    }
+    if clock.needsPlace {
+      TouchGroup(title: tr("날씨와 일출·일몰", "Weather, sunrise and sunset")) {
+        if options.weatherPlace == nil {
+          TouchNote(tr("날씨와 일출·일몰은 지역을 골라야 나와요.", "Weather, sunrise and sunset appear once a place is set."))
+        }
+        PlaceRows(options: $options)
       }
     }
     TouchGroup(title: tr("세계 시계", "World clocks")) {
       ForEach(clock.zones, id: \.self) { id in
-        RemovableRow(title: ClockCalendar.city(id), detail: id) { store.settings.clock.zones.removeAll { $0 == id } }
+        RemovableRow(title: ClockCalendar.city(id), detail: id) { options.clock.zones.removeAll { $0 == id } }
       }
       if clock.zones.count < ClockOptions.zoneLimit {
         TouchButton(title: addingZone ? tr("취소", "Cancel") : tr("세계 시계 추가", "Add world clock"), symbol: addingZone ? "xmark" : "plus") {
@@ -189,7 +197,7 @@ private struct ClockSettings: View {
     if let zones = ClockSection.regions.first(where: { $0.name == region })?.zones {
       TouchChoice(title: tr("도시", "City"), options: zones.map { (ClockSection.menuTitle($0), $0) }, selection: nil,
                   isEnabled: { !clock.zones.contains($0) }) { id in
-        store.settings.clock.zones.append(id)
+        options.clock.zones.append(id)
         addingZone = false
       }
     }
@@ -197,9 +205,9 @@ private struct ClockSettings: View {
 
   private func shows(_ detail: ClockDetail) -> Binding<Bool> {
     Binding(
-      get: { store.settings.clock.details.contains(detail) },
+      get: { options.clock.details.contains(detail) },
       set: { on in
-        if on { store.settings.clock.details.insert(detail) } else { store.settings.clock.details.remove(detail) }
+        if on { options.clock.details.insert(detail) } else { options.clock.details.remove(detail) }
       })
   }
 }
@@ -234,22 +242,30 @@ private struct RemovableRow: View {
 // MARK: - Weather
 
 private struct WeatherSettings: View {
-  @ObservedObject private var store = SettingsStore.shared
+  @Binding var options: WidgetOptions
 
   var body: some View {
-    TouchGroup(title: tr("날씨", "Weather")) {
-      if let place = store.settings.weatherPlace {
-        RemovableRow(title: WeatherSection.label(place)) { store.settings.weatherPlace = nil }
-      }
-      PlaceSearch()
-      TouchChoice(tr("온도 단위", "Temperature unit"), options: [(tr("시스템 설정", "System"), WeatherUnit.system), ("°C", .celsius), ("°F", .fahrenheit)],
-                  selection: $store.settings.weatherUnit)
+    TouchGroup(title: tr("날씨", "Weather")) { PlaceRows(options: $options) }
+  }
+}
+
+/// The place and the unit, for a weather widget or a clock showing the weather.
+private struct PlaceRows: View {
+  @Binding var options: WidgetOptions
+
+  var body: some View {
+    if let place = options.weatherPlace {
+      RemovableRow(title: WeatherPlaceRows.label(place)) { options.weatherPlace = nil }
     }
+    PlaceSearch { options.weatherPlace = $0 }
+    TouchChoice(tr("온도 단위", "Temperature unit"), options: [(tr("시스템 설정", "System"), WeatherUnit.system), ("°C", .celsius), ("°F", .fahrenheit)],
+                selection: $options.weatherUnit)
   }
 }
 
 /// Finds the place for the weather, typed on the Mac's keyboard.
 private struct PlaceSearch: View {
+  let choose: (WeatherPlace) -> Void
   @State private var query = ""
   @State private var results: [WeatherPlace] = []
   @State private var message: String?
@@ -258,8 +274,8 @@ private struct PlaceSearch: View {
   var body: some View {
     TouchField(prompt: tr("도시 이름이나 우편번호", "City name or postal code"), text: $query, button: tr("검색", "Search"), submit: search)
     ForEach(results, id: \.self) { place in
-      TouchButton(title: WeatherSection.label(place), symbol: "mappin") {
-        SettingsStore.shared.settings.weatherPlace = place
+      TouchButton(title: WeatherPlaceRows.label(place), symbol: "mappin") {
+        choose(place)
         results = []
         query = ""
       }
@@ -290,19 +306,19 @@ private struct PlaceSearch: View {
 // MARK: - Stocks
 
 private struct StocksSettings: View {
-  @ObservedObject private var store = SettingsStore.shared
+  @Binding var options: WidgetOptions
   @ObservedObject private var service = StockService.shared
   @State private var draft = ""
 
   var body: some View {
     TouchGroup(title: tr("종목", "Symbols")) {
-      ForEach(store.settings.stockSymbols, id: \.self) { symbol in
+      ForEach(options.stockSymbols, id: \.self) { symbol in
         let missing = service.problems[symbol] == .notFound
         RemovableRow(title: symbol, detail: missing ? tr("찾을 수 없는 종목", "Not found") : nil, tint: missing ? Theme.warning : nil) {
-          store.settings.stockSymbols.removeAll { $0 == symbol }
+          options.stockSymbols.removeAll { $0 == symbol }
         }
       }
-      if store.settings.stockSymbols.count < StockSymbols.limit {
+      if options.stockSymbols.count < StockSymbols.limit {
         TouchField(prompt: "AAPL, ^GSPC, BTC-USD", text: $draft, button: tr("추가", "Add"), submit: add)
         TouchNote(tr("Mac 키보드로 Yahoo Finance 종목 코드를 입력해요.", "Type Yahoo Finance symbols on the Mac's keyboard."))
       }
@@ -310,19 +326,19 @@ private struct StocksSettings: View {
   }
 
   private func add() {
-    let symbols = StockSymbols.clean(store.settings.stockSymbols + StockSymbols.parse(draft))
+    let symbols = StockSymbols.clean(options.stockSymbols + StockSymbols.parse(draft))
     draft = ""
-    guard symbols != store.settings.stockSymbols else { return }
-    store.settings.stockSymbols = symbols
-    service.check()
+    guard symbols != options.stockSymbols else { return }
+    options.stockSymbols = symbols
+    service.check(symbols)
   }
 }
 
 // MARK: - Calendar
 
 private struct CalendarSettings: View {
-  @ObservedObject private var store = SettingsStore.shared
-  @ObservedObject private var model = CalendarModel.shared
+  @Binding var options: WidgetOptions
+  @ObservedObject private var model = CalendarAccounts.shared
 
   var body: some View {
     TouchGroup(title: tr("캘린더", "Calendars")) {
@@ -340,10 +356,10 @@ private struct CalendarSettings: View {
 
   private func shown(_ id: String) -> Binding<Bool> {
     Binding {
-      !store.settings.hiddenCalendars.contains(id)
+      !options.hiddenCalendars.contains(id)
     } set: { show in
-      store.settings.hiddenCalendars.removeAll { $0 == id }
-      if !show { store.settings.hiddenCalendars.append(id) }
+      options.hiddenCalendars.removeAll { $0 == id }
+      if !show { options.hiddenCalendars.append(id) }
     }
   }
 }
@@ -351,12 +367,13 @@ private struct CalendarSettings: View {
 // MARK: - Web page
 
 private struct WebSettings: View {
-  @ObservedObject private var store = SettingsStore.shared
+  let slotID: UUID
+  @Binding var options: WidgetOptions
   @State private var draft = ""
 
   var body: some View {
-    let usable = WebWidgetModel.url(from: store.settings.webURL) != nil
-    let zoom = store.settings.webZoom
+    let usable = WebWidgetModel.url(from: options.webURL) != nil
+    let zoom = options.webZoom
     TouchGroup(title: tr("웹페이지", "Web page")) {
       TouchField(prompt: "https://…", text: $draft, button: tr("적용", "Apply"), submit: apply)
       if !draft.isEmpty, WebWidgetModel.url(from: draft) == nil {
@@ -366,26 +383,26 @@ private struct WebSettings: View {
       TouchStepper(title: tr("확대", "Zoom"), value: "\(Int((zoom * 100).rounded()))%",
                    less: zoom > 0.501 ? { setZoom(zoom - 0.05) } : nil,
                    more: zoom < 1.499 ? { setZoom(zoom + 0.05) } : nil)
-      TouchButton(title: tr("새로고침", "Reload"), symbol: "arrow.clockwise") { WebWidgetModel.shared.reload() }
+      TouchButton(title: tr("새로고침", "Reload"), symbol: "arrow.clockwise") { WebWidgetModel.of(slotID).reload() }
         .disabled(!usable)
       TouchButton(title: tr("Mac에서 로그인", "Sign in on the Mac"), symbol: "macwindow") {
         WidgetFlip.releaseKeyboard()
-        WebLoginWindow.shared.show(store.settings.webURL)
+        WebLoginWindow.show(options.webURL, for: slotID)
       }
       .disabled(!usable)
     }
-    .onAppear { draft = store.settings.webURL }
+    .onAppear { draft = options.webURL }
   }
 
   private func setZoom(_ value: Double) {
-    store.settings.webZoom = min(max((value * 20).rounded() / 20, 0.5), 1.5)
+    options.webZoom = min(max((value * 20).rounded() / 20, 0.5), 1.5)
   }
 
   private func apply() {
     let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
     guard trimmed.isEmpty || WebWidgetModel.url(from: trimmed) != nil else { return }
     draft = trimmed
-    store.settings.webURL = trimmed
+    options.webURL = trimmed
   }
 }
 
@@ -421,7 +438,7 @@ private struct MediaSettings: View {
         }
       }
       if let album {
-        TouchChoice(title: tr("사진 전환", "Change every"), options: PhotoAlbumItem.intervals.map { (LayoutEditor.intervalTitle($0), $0) },
+        TouchChoice(title: tr("사진 전환", "Change every"), options: PhotoAlbumItem.intervals.map { (MediaSection.intervalTitle($0), $0) },
                     selection: album.interval) { store.settings.photoAlbums[key]?.interval = $0 }
         TouchToggle(title: tr("무작위 순서", "Shuffle"), isOn: Binding(
           get: { store.settings.photoAlbums[key]?.shuffle ?? false },
@@ -481,15 +498,15 @@ private struct MediaSettings: View {
 // MARK: - Terminal
 
 private struct TerminalSettings: View {
-  @ObservedObject private var store = SettingsStore.shared
+  @Binding var options: WidgetOptions
 
   var body: some View {
-    let size = store.settings.terminalFontSize
+    let size = options.terminalFontSize
     TouchGroup(title: tr("터미널", "Terminal")) {
       TouchStepper(title: tr("글자 크기", "Font size"), value: "\(Int(size)) pt",
-                   less: size > 10 ? { store.settings.terminalFontSize = size - 1 } : nil,
-                   more: size < 22 ? { store.settings.terminalFontSize = size + 1 } : nil)
-      TouchToggle(title: tr("tmux 세션으로 실행", "Run inside tmux"), isOn: $store.settings.terminalUseTmux)
+                   less: size > 10 ? { options.terminalFontSize = size - 1 } : nil,
+                   more: size < 22 ? { options.terminalFontSize = size + 1 } : nil)
+      TouchToggle(title: tr("tmux 세션으로 실행", "Run inside tmux"), isOn: $options.terminalUseTmux)
       TouchNote(TerminalSession.findTmux() == nil
         ? tr("tmux가 설치돼 있지 않아서 일반 셸로 실행돼요.", "tmux isn't installed, so a plain shell runs.")
         : tr("앱을 다시 켜도 작업이 유지돼요. 다음에 터미널이 시작될 때 적용돼요.", "Work survives app restarts. Applies the next time the terminal starts."))
@@ -500,14 +517,17 @@ private struct TerminalSettings: View {
 // MARK: - Launcher
 
 private struct LauncherSettings: View {
-  @ObservedObject private var store = SettingsStore.shared
+  @Binding var options: WidgetOptions
 
   var body: some View {
     TouchGroup(title: tr("런처", "Launcher")) {
-      ForEach(store.settings.launcherItems) { item in
-        RemovableRow(title: item.title, detail: item.target) { store.settings.launcherItems.removeAll { $0.id == item.id } }
+      ForEach(options.launcherItems) { item in
+        RemovableRow(title: item.title, detail: item.target) { options.launcherItems.removeAll { $0.id == item.id } }
       }
-      TouchButton(title: tr("Mac에서 앱 추가…", "Add apps on the Mac…"), symbol: "plus") { Launcher.addApps() }
+      TouchButton(title: tr("Mac에서 앱 추가…", "Add apps on the Mac…"), symbol: "plus") {
+        let picked = Launcher.pickApps()
+        options.launcherItems += picked
+      }
     }
   }
 }
@@ -542,6 +562,7 @@ private struct UsageSettings: View {
 }
 
 private struct DiscordSettings: View {
+  let slotID: UUID
   @ObservedObject private var discord = DiscordController.shared
 
   var body: some View {
@@ -555,13 +576,14 @@ private struct DiscordSettings: View {
         TouchButton(title: tr("연결 해제", "Unlink"), symbol: "link") { discord.unlink() }
       } else {
         TouchNote(tr("연결하려면 브라우저에서 키를 복사해 와야 해서 Mac에서 설정해요.", "Linking needs keys copied from a browser, so it is set up on the Mac."))
-        OpenSettingsButton()
+        OpenSettingsButton(slotID: slotID)
       }
     }
   }
 }
 
 private struct SpotifySettings: View {
+  let slotID: UUID
   @ObservedObject private var store = SettingsStore.shared
   @ObservedObject private var web = SpotifyWebAPI.shared
 
@@ -580,7 +602,7 @@ private struct SpotifySettings: View {
       case .off, .failed:
         if store.settings.spotifyClientID.isEmpty {
           TouchNote(tr("연결하려면 Spotify 앱의 Client ID가 필요해서 Mac에서 설정해요.", "Connecting needs your Spotify app's Client ID, so it is set up on the Mac."))
-          OpenSettingsButton()
+          OpenSettingsButton(slotID: slotID)
         } else {
           TouchButton(title: tr("Spotify 연결", "Connect Spotify"), symbol: "link") { web.connect() }
         }

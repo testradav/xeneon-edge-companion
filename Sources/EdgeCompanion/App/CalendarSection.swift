@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Settings → Dashboard → Calendar widget: access, and which calendars to show.
+/// A calendar widget's settings: access, and which calendars to show.
 struct CalendarSection: View {
-  @ObservedObject var store: SettingsStore
-  @ObservedObject private var model = CalendarModel.shared
+  @Binding var options: WidgetOptions
+  @ObservedObject private var model = CalendarAccounts.shared
 
   var body: some View {
     Section(tr("캘린더 위젯", "Calendar widget")) {
@@ -32,10 +32,10 @@ struct CalendarSection: View {
 
   private func shown(_ id: String) -> Binding<Bool> {
     Binding {
-      !store.settings.hiddenCalendars.contains(id)
+      !options.hiddenCalendars.contains(id)
     } set: { show in
-      store.settings.hiddenCalendars.removeAll { $0 == id }
-      if !show { store.settings.hiddenCalendars.append(id) }
+      options.hiddenCalendars.removeAll { $0 == id }
+      if !show { options.hiddenCalendars.append(id) }
     }
   }
 }

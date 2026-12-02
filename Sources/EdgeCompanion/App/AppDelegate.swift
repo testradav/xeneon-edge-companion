@@ -9,6 +9,9 @@ final class AppModel: ObservableObject {
   @Published var pointerStatus: PointerGuard.Status = .off
   @Published var canListen = Permissions.canListen
   @Published var canPostEvents = Permissions.canPostEvents
+  @Published var settingsTab = SettingsTab.general
+  /// The widget whose settings the Dashboard tab shows.
+  @Published var selectedWidget: UUID?
 }
 
 @MainActor
@@ -22,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   let touchTest = TouchTestController()
   lazy var color = ColorService(settings: store)
   lazy var kiosk = KioskController {
-    AnyView(DashboardView(store: SettingsStore.shared, terminal: TerminalSession.shared))
+    AnyView(DashboardView(store: SettingsStore.shared))
   }
 
   private var statusMenu: StatusMenuController?
@@ -92,7 +95,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       touch.edgeChanged(monitor.state, calibration: store.profile(for: d.profileKey).touchCalibration)
     }
     kiosk.update(state: monitor.state, enabled: s.dashboardEnabled)
-    TerminalSession.shared.configure(fontSize: s.terminalFontSize, useTmux: s.terminalUseTmux)
+    let placed = Set(s.pages.flatMap(\.slots).map(\.id))
+    TerminalSession.update(for: s)
+    WebWidgetModel.keep(placed)
+    TimerModel.keep(placed)
+    CalendarModel.keep(placed)
     settingsWindow?.title = tr("EdgeCompanion 설정", "EdgeCompanion Settings")
     reconfigureInputGuards()
     BannerWatcher.shared.setEnabled(s.notificationsEnabled && s.dashboardEnabled && Permissions.canPostEvents)
@@ -151,7 +158,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   // MARK: - Actions used by the menu and settings
 
-  func showSettings() {
+  /// Opens Settings, with a widget given on its own settings.
+  func showSettings(widget: UUID? = nil) {
+    if let widget {
+      model.settingsTab = .dashboard
+      model.selectedWidget = widget
+    }
     if settingsWindow == nil {
       let view = SettingsView(app: self, store: store, model: model, touch: touch, color: color, kiosk: kiosk)
       let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 720), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)

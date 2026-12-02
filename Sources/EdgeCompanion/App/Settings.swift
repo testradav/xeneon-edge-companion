@@ -23,27 +23,34 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   case discord
   /// Spotify's current track with artwork and playback controls.
   case spotify
-  /// Stock, index, currency and crypto prices (symbols in `AppSettings.stockSymbols`).
+  /// Stock, index, currency and crypto prices (symbols in `WidgetOptions.stockSymbols`).
   case stocks
   /// Indoor temperature read through a user-selected Apple Home shortcut.
   case homeTemperature
   /// Upcoming events and a month from the Mac's Calendar accounts.
   case calendar
-  /// One full-height terminal, at least two columns wide.
+  /// A full-height terminal, at least two columns wide.
   case terminal
-  /// A web page (address in `AppSettings.webURL`).
+  /// A web page (address in `WidgetOptions.webURL`).
   case web
   /// A photo, GIF or video on loop (file in `AppSettings.mediaItems`), or a Photos album as a
-  /// slideshow (`AppSettings.photoAlbums`); any number may be placed.
+  /// slideshow (`AppSettings.photoAlbums`).
   case media
-  /// An empty cell for spacing; any number of them may be placed.
+  /// An empty cell for spacing.
   case spacer
   var id: String { rawValue }
 
   /// Temporarily unavailable while shortcut execution causes system renderer load.
   var isAvailable: Bool { self != .homeTemperature }
 
-  var allowsMultiple: Bool { self == .spacer || self == .media }
+  /// Whether the kind reads `WidgetOptions`. Accounts (AI usage, Discord, Spotify) belong to the
+  /// whole app, and media widgets keep their files in `AppSettings`.
+  var usesOptions: Bool {
+    switch self {
+    case .clock, .weather, .stocks, .calendar, .web, .terminal, .launcher: return true
+    default: return false
+    }
+  }
 
   /// Smallest footprint the widget works at.
   var minimumSize: WidgetSize { self == .terminal ? .large : .small }
@@ -71,11 +78,62 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   }
 }
 
+/// The settings of one placed widget. Any kind can be placed several times, each with its own; a
+/// kind reads only the fields it needs.
+struct WidgetOptions: Codable, Equatable {
+  /// The clock's face and what it shows beside the time.
+  var clock = ClockOptions()
+  /// Place shown by a weather widget, or by a clock with weather or sunrise, picked from a search.
+  var weatherPlace: WeatherPlace?
+  var weatherUnit: WeatherUnit = .system
+  /// Yahoo Finance symbols, in order.
+  var stockSymbols = ["^GSPC", "^IXIC", "AAPL", "MSFT", "NVDA"]
+  /// Calendars left out, by EventKit identifier.
+  var hiddenCalendars: [String] = []
+  /// Page shown by a web widget; a bare host gets https://.
+  var webURL = ""
+  var webZoom = 1.0
+  var terminalFontSize = 14.0
+  var terminalUseTmux = true
+  /// The terminal's own tmux session, see `TmuxSessionName`.
+  var terminalSession = TmuxSessionName.first
+  var launcherItems = Self.defaultLauncherItems
+
+  private static let defaultLauncherItems = [
+    LauncherItem(title: "Finder", target: "com.apple.finder"),
+    LauncherItem(title: "Safari", target: "com.apple.Safari"),
+    LauncherItem(title: "Activity Monitor", target: "com.apple.ActivityMonitor"),
+    LauncherItem(title: "System Settings", target: "com.apple.systempreferences"),
+  ]
+
+  init() {}
+
+  // Decode leniently so adding a field never wipes existing settings. The names match the fields
+  // `AppSettings` had when all widgets of a kind shared them, so those can be read the same way.
+  init(from decoder: Decoder) throws {
+    self.init()
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    func v<T: Decodable>(_ key: CodingKeys, _ current: T) -> T { (try? c.decodeIfPresent(T.self, forKey: key)) ?? current }
+    clock = v(.clock, clock)
+    weatherPlace = v(.weatherPlace, weatherPlace)
+    weatherUnit = v(.weatherUnit, weatherUnit)
+    stockSymbols = StockSymbols.clean(v(.stockSymbols, stockSymbols))
+    hiddenCalendars = v(.hiddenCalendars, hiddenCalendars)
+    webURL = v(.webURL, webURL)
+    webZoom = v(.webZoom, webZoom)
+    terminalFontSize = v(.terminalFontSize, terminalFontSize)
+    terminalUseTmux = v(.terminalUseTmux, terminalUseTmux)
+    terminalSession = v(.terminalSession, terminalSession)
+    launcherItems = v(.launcherItems, launcherItems)
+  }
+}
+
 /// One widget on a dashboard page.
 struct WidgetSlot: Codable, Equatable, Identifiable {
   var id = UUID()
   var kind: WidgetKind
   var size: WidgetSize = .small
+  var options = WidgetOptions()
 
   init(id: UUID = UUID(), kind: WidgetKind, size: WidgetSize = .small) {
     self.id = id
@@ -83,7 +141,7 @@ struct WidgetSlot: Codable, Equatable, Identifiable {
     self.size = size
   }
 
-  private enum CodingKeys: String, CodingKey { case id, kind, size }
+  private enum CodingKeys: String, CodingKey { case id, kind, size, options }
 
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -94,6 +152,15 @@ struct WidgetSlot: Codable, Equatable, Identifiable {
     self.kind = kind
     id = (try? c.decodeIfPresent(UUID.self, forKey: .id)) ?? UUID()
     size = (try? c.decodeIfPresent(WidgetSize.self, forKey: .size)) ?? .small
+    options = (try? c.decodeIfPresent(WidgetOptions.self, forKey: .options)) ?? WidgetOptions()
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(id, forKey: .id)
+    try c.encode(kind, forKey: .kind)
+    try c.encode(size, forKey: .size)
+    if kind.usesOptions { try c.encode(options, forKey: .options) }
   }
 }
 
@@ -133,12 +200,11 @@ struct DashboardPage: Codable, Equatable, Identifiable {
     init(from decoder: Decoder) throws { slot = try? WidgetSlot(from: decoder) }
   }
 
-  /// Skips retired widget kinds and duplicates instead of failing the whole layout.
+  /// Skips retired widget kinds instead of failing the whole layout.
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     id = (try? c.decodeIfPresent(UUID.self, forKey: .id)) ?? UUID()
-    var seen = Set<WidgetKind>()
-    slots = ((try? c.decode([LenientSlot].self, forKey: .slots)) ?? []).compactMap(\.slot).filter { $0.kind.allowsMultiple || seen.insert($0.kind).inserted }
+    slots = ((try? c.decode([LenientSlot].self, forKey: .slots)) ?? []).compactMap(\.slot)
   }
 
   static let defaultPages: [DashboardPage] = [
@@ -210,35 +276,16 @@ struct AppSettings: Codable, Equatable {
 
   // Dashboard
   var theme: DashboardTheme.ID = .midnight
-  var terminalFontSize = 14.0
-  var terminalUseTmux = true
+  /// The widgets, each with its own settings in `WidgetSlot.options`.
   var pages: [DashboardPage] = DashboardPage.defaultPages
-  var launcherItems: [LauncherItem] = [
-    LauncherItem(title: "Finder", target: "com.apple.finder"),
-    LauncherItem(title: "Safari", target: "com.apple.Safari"),
-    LauncherItem(title: "Activity Monitor", target: "com.apple.ActivityMonitor"),
-    LauncherItem(title: "System Settings", target: "com.apple.systempreferences"),
-  ]
-  /// The clock widget's face and what it shows beside the time.
-  var clock = ClockOptions()
-  /// Page shown by the web widget; a bare host gets https://.
-  var webURL = ""
-  var webZoom = 1.0
   /// A shortcut returning a temperature, and an optional room label.
   var homeTemperatureAutoRefresh = true
   var homeTemperatureShortcut = ""
   var homeTemperatureLabel = ""
-  /// Place shown by the weather widget, picked from a search in Settings.
-  var weatherPlace: WeatherPlace?
-  var weatherUnit: WeatherUnit = .system
   /// The user's own Discord application for the RPC link; its secret is in the keychain.
   var discordClientID = ""
   /// The user's own Spotify app for the optional Web API link (PKCE, no secret); tokens are in the keychain.
   var spotifyClientID = ""
-  /// Yahoo Finance symbols shown by the stocks widget, in order.
-  var stockSymbols = ["^GSPC", "^IXIC", "AAPL", "MSFT", "NVDA"]
-  /// Calendars the calendar widget leaves out, by EventKit identifier.
-  var hiddenCalendars: [String] = []
   /// Show each Mac notification banner across the dashboard for a moment.
   var notificationsEnabled = false
   /// Media widget files by slot id (uuidString).
@@ -269,17 +316,18 @@ struct AppSettings: Codable, Equatable {
     evictWindows = v(.evictWindows, evictWindows)
     ensureNativeResolution = v(.ensureNativeResolution, ensureNativeResolution)
     theme = v(.theme, theme)
-    terminalFontSize = v(.terminalFontSize, terminalFontSize)
-    terminalUseTmux = v(.terminalUseTmux, terminalUseTmux)
     pages = v(.pages, pages)
-    // Retired kinds can map onto a widget that already exists (e.g. processes → system):
-    // keep the first occurrence across all pages, then drop pages left empty.
-    var seen = Set<WidgetKind>()
-    pages = pages.map { page in
-      var p = page
-      p.slots = page.slots.filter { $0.kind.allowsMultiple || seen.insert($0.kind).inserted }
-      return p
-    }.filter { !$0.slots.isEmpty }
+    // Every version that kept one set of settings per kind saved the launcher's items here.
+    let sharedOptions = (try? decoder.container(keyedBy: LegacyKeys.self).contains(.launcherItems)) ?? false
+    if sharedOptions {
+      // Most kinds could be placed only once then, and retired kinds can map onto a widget that
+      // already exists (e.g. processes → system): keep the first occurrence across all pages.
+      var seen = Set<WidgetKind>()
+      for i in pages.indices {
+        pages[i].slots.removeAll { $0.kind != .spacer && $0.kind != .media && !seen.insert($0.kind).inserted }
+      }
+    }
+    pages.removeAll(where: \.slots.isEmpty)
     if pages.isEmpty { pages = DashboardPage.defaultPages }
     // Settings from before pages existed: keep the user's widgets on page 1 in column order.
     if (try? c.decodeIfPresent([DashboardPage].self, forKey: .pages)) == nil,
@@ -297,19 +345,16 @@ struct AppSettings: Codable, Equatable {
       // Pages used to grow past eight columns.
       return p.splitToFit()
     }
-    launcherItems = v(.launcherItems, launcherItems)
-    clock = v(.clock, clock)
-    webURL = v(.webURL, webURL)
-    webZoom = v(.webZoom, webZoom)
+    if sharedOptions, let options = try? WidgetOptions(from: decoder) {
+      for p in pages.indices {
+        for s in pages[p].slots.indices where pages[p].slots[s].kind.usesOptions { pages[p].slots[s].options = options }
+      }
+    }
     homeTemperatureAutoRefresh = v(.homeTemperatureAutoRefresh, homeTemperatureAutoRefresh)
     homeTemperatureShortcut = v(.homeTemperatureShortcut, homeTemperatureShortcut)
     homeTemperatureLabel = v(.homeTemperatureLabel, homeTemperatureLabel)
-    weatherPlace = v(.weatherPlace, weatherPlace)
-    weatherUnit = v(.weatherUnit, weatherUnit)
     discordClientID = v(.discordClientID, discordClientID)
     spotifyClientID = v(.spotifyClientID, spotifyClientID)
-    stockSymbols = StockSymbols.clean(v(.stockSymbols, stockSymbols))
-    hiddenCalendars = v(.hiddenCalendars, hiddenCalendars)
     notificationsEnabled = v(.notificationsEnabled, notificationsEnabled)
     mediaItems = v(.mediaItems, mediaItems)
     photoAlbums = v(.photoAlbums, photoAlbums)
@@ -318,7 +363,7 @@ struct AppSettings: Codable, Equatable {
 }
 
 extension AppSettings {
-  private enum LegacyKeys: String, CodingKey { case widgets, terminalWidth }
+  private enum LegacyKeys: String, CodingKey { case widgets, terminalWidth, launcherItems }
 
   /// Whole columns nearest to a terminal width in points on the Edge's 2560 pt wide panel.
   private static func terminalColumns(forWidth width: Double) -> Int {
@@ -344,6 +389,29 @@ extension AppSettings {
       if let s = page.slots.firstIndex(where: { $0.id == id }) { return (p, s) }
     }
     return nil
+  }
+
+  func widget(_ id: UUID) -> WidgetSlot? {
+    location(of: id).map { pages[$0.page].slots[$0.slot] }
+  }
+
+  /// The settings of one placed widget. Writing to a widget that is gone does nothing.
+  subscript(widget id: UUID) -> WidgetOptions {
+    get { widget(id)?.options ?? WidgetOptions() }
+    set {
+      guard let at = location(of: id) else { return }
+      pages[at.page].slots[at.slot].options = newValue
+    }
+  }
+
+  /// Adds a widget with settings of its own, starting from the defaults.
+  mutating func addWidget(_ kind: WidgetKind, size: WidgetSize, toPage page: Int) -> UUID {
+    var slot = WidgetSlot(kind: kind, size: size)
+    if kind == .terminal {
+      slot.options.terminalSession = TmuxSessionName.unused(by: pages.flatMap(\.slots).filter { $0.kind == .terminal }.map(\.options.terminalSession))
+    }
+    pages[page].slots.append(slot)
+    return slot.id
   }
 
   mutating func resizeWidget(_ id: UUID, to size: WidgetSize) {
