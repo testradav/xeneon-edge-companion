@@ -42,14 +42,17 @@ extension DashboardTheme {
   /// Nil for a background that stands still.
   public var live: LiveScene? {
     switch id {
-    case .autumn, .circuit, .dataCenter, .fiber, .neonCity, .starlight: return LiveScene(base: .image)
-    case .forest, .inkWash, .nebula, .supernova: return LiveScene(framesPerSecond: 20, base: .image)
-    case .rain, .snowfall, .radar, .network: return LiveScene(base: .still)
-    case .ocean, .oscilloscope, .amberTerminal, .binary, .solar, .synthwave, .hyperspace, .reactor, .quantum, .lattice, .plasma,
-         .prism, .halftone: return LiveScene()
-    case .aurora, .moonlight, .storm, .galaxy, .eclipse, .orbit: return LiveScene(framesPerSecond: 20)
-    case .lagoon: return LiveScene(scale: 0.5)
-    case .azure, .hologram, .chrome, .silk, .bloom: return LiveScene(framesPerSecond: 20, scale: 0.5)
+    // Only what moves fast needs 30: every frame costs the GPU, the app and the window server.
+    case .circuit, .fiber: return LiveScene(base: .image)
+    case .autumn, .neonCity: return LiveScene(framesPerSecond: 20, base: .image)
+    case .forest, .dataCenter, .starlight, .inkWash, .nebula, .supernova: return LiveScene(framesPerSecond: 15, base: .image)
+    case .rain, .radar: return LiveScene(base: .still)
+    case .snowfall, .network: return LiveScene(framesPerSecond: 20, base: .still)
+    case .oscilloscope, .synthwave, .hyperspace: return LiveScene()
+    case .ocean, .storm, .amberTerminal, .binary, .reactor, .quantum, .plasma: return LiveScene(framesPerSecond: 20)
+    case .aurora, .moonlight, .galaxy, .eclipse, .orbit, .solar, .lattice, .prism, .halftone: return LiveScene(framesPerSecond: 15)
+    case .lagoon: return LiveScene(framesPerSecond: 20, scale: 0.5)
+    case .azure, .hologram, .chrome, .silk, .bloom: return LiveScene(framesPerSecond: 15, scale: 0.5)
     default: return nil
     }
   }

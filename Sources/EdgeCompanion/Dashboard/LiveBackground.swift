@@ -7,6 +7,8 @@ import SwiftUI
 /// What the dashboard stands on: the theme's background, moving if the theme has a live one. It
 /// stands still if the user prefers that, here or in macOS's Reduce Motion, and in Low Power Mode.
 struct DashboardBackground: View {
+  /// Whether the page leaves nothing of it to see but the gaps; it then stands still.
+  var isCovered = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var isSavingPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
@@ -16,7 +18,7 @@ struct DashboardBackground: View {
       // Also shows until the live one is ready, and if it can't be drawn.
       ThemeBackground(palette: store.palette)
       if let scene = theme.live, store.isLive, !reduceMotion, !isSavingPower {
-        LiveBackground(theme: theme, scene: scene).id(theme.id)
+        LiveBackground(theme: theme, scene: scene, isCovered: isCovered).id(theme.id)
       }
     }
     .accessibilityHidden(true)
@@ -29,10 +31,15 @@ struct DashboardBackground: View {
 private struct LiveBackground: NSViewRepresentable {
   let theme: DashboardTheme
   let scene: LiveScene
+  let isCovered: Bool
 
-  func makeNSView(context: Context) -> LiveBackgroundNSView { LiveBackgroundNSView(theme: theme, scene: scene) }
+  func makeNSView(context: Context) -> LiveBackgroundNSView {
+    let view = LiveBackgroundNSView(theme: theme, scene: scene)
+    view.isCovered = isCovered
+    return view
+  }
 
-  func updateNSView(_ view: LiveBackgroundNSView, context: Context) {}
+  func updateNSView(_ view: LiveBackgroundNSView, context: Context) { view.isCovered = isCovered }
 
   static func dismantleNSView(_ view: LiveBackgroundNSView, coordinator: ()) { view.stop() }
 }
@@ -59,6 +66,9 @@ final class LiveBackgroundNSView: NSView, CAMetalDisplayLinkDelegate {
   /// Seconds the scene has moved for. It starts anywhere, so it isn't the same view every morning.
   private var elapsed = Double.random(in: 0 ..< LiveScene.loop)
   private var lastFrame: CFTimeInterval?
+  var isCovered = false {
+    didSet { if isCovered != oldValue { update() } }
+  }
 
   init(theme: DashboardTheme, scene: LiveScene) {
     self.scene = scene
@@ -129,7 +139,8 @@ final class LiveBackgroundNSView: NSView, CAMetalDisplayLinkDelegate {
       new.add(to: .main, forMode: .common)
       link = new
     }
-    let isPaused = TelemetryHub.shared.isSuspended
+    // Covered, it still draws its first frame for the gaps.
+    let isPaused = TelemetryHub.shared.isSuspended || (isCovered && metalLayer.opacity > 0)
     if isPaused { lastFrame = nil }
     link?.isPaused = isPaused
   }
@@ -149,6 +160,7 @@ final class LiveBackgroundNSView: NSView, CAMetalDisplayLinkDelegate {
       CATransaction.setAnimationDuration(0.8)
       metalLayer.opacity = 1
       CATransaction.commit()
+      if isCovered { self.update() }
     }
   }
 }
