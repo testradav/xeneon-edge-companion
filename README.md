@@ -30,7 +30,7 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   widget, from 1×1 to the full panel. The others go deeper: temperature sensors, chip clocks, power
   flow, memory pressure, storage and SSD health, network quality, app activity, battery detail and
   diagnostics.
-- Each monitor has its own warning and critical limits. Past one, the widget's edge flashes amber or
+- Each monitor has its own warning and critical limits. Past one, the whole widget flashes amber or
   red and names the reading; a sound and a banner while another page is showing are optional.
 - Any widget can be placed as often as you like, each with its own settings: two clocks with
   different faces, several web pages, weather for several places, separate timers and terminals.
@@ -150,6 +150,8 @@ display mode, applies color presets and opens Settings.
   it. The settings below the layout are those of the tile you clicked, and change only that widget.
   Removing a widget removes its settings. "Empty space" tiles can be used for gaps.
   Sizes, widgets and pages without enough room are disabled.
+- Drag a page's tab above the layout to change the order of the pages. The Edge keeps showing the page
+  it is on.
 - "Add widget…" lists the widgets by family: Monitors, Time & date, Weather, Photos & video, Music &
   sound, Web pages, Social, Finance, Developer, Mac controls and Layout. Pick a family, or search all
   of them by name or by what a widget shows. "Add all" beside a family adds one of each of its widgets:
