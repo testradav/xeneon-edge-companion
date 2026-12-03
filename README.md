@@ -239,10 +239,11 @@ you change the transparency, and a web page covers its whole card.
 
 The themes marked ▶ have a moving background instead of a still image: drifting clouds and mist, rain,
 snow, a turning galaxy, signals on a circuit board, a grid rushing by. Moving backgrounds in the same place
-turns them all off. They stand still with macOS's Reduce Motion or Low Power Mode on, and stop while the
-dashboard is hidden or the Edge is asleep; on battery alone they keep moving. They are drawn 20 or 30
-times a second. On an M4 that takes 2–3% of one CPU core and, of the GPU at its lowest clock, 1–9%
-depending on the theme.
+turns them all off. They stand still with macOS's Reduce Motion or Low Power Mode on, behind a page filled
+by a web page or solid terminals, and while the dashboard is hidden or the Edge is asleep; on battery alone
+they keep moving. They are drawn 15 to 30 times a second, depending on how fast they move. Drawing them
+takes up to 3% of one CPU core and 7% of the GPU on an M4, measured in a test window with the widgets'
+cards; macOS's own work of putting the dashboard on the panel comes on top.
 
 | Family | Themes (☀︎ = light, ▶ = moving) |
 |---|---|

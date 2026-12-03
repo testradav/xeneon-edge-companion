@@ -40,7 +40,7 @@ struct DashboardView: View {
     }
     .overlay { SpotifyOverlay() }
     .overlay { NotificationOverlay() }
-    .background(DashboardBackground())
+    .background(DashboardBackground(isCovered: s.pages.indices.contains(current) && s.pages[current].coversBackground))
     .preferredColorScheme(Theme.colorScheme)
     .onReceive(NotificationCenter.default.publisher(for: .edgeDashboardSwipe)) { note in
       guard let swipe = note.object as? DashboardSwipe else { return }
@@ -109,6 +109,22 @@ struct DashboardView: View {
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
   }
 
+}
+
+extension DashboardPage {
+  /// Whether widgets that let nothing through fill the whole grid.
+  fileprivate var coversBackground: Bool {
+    let solid = placements.filter { p in
+      let slot = slots[p.index]
+      switch slot.kind {
+      // Without an address its card shows a hint, and the background through it.
+      case .web: return WebWidgetModel.url(from: slot.options.webURL) != nil
+      case .terminal: return (slot.cardOpacity ?? ThemeStore.shared.cardOpacity ?? 1) >= 1
+      default: return false
+      }
+    }
+    return solid.reduce(0) { $0 + $1.columns * $1.rows } == GridLayout.columns * GridLayout.rows
+  }
 }
 
 /// One page: widgets on the 8 × 2 grid. Every cell gets an exact frame, so a value changing
