@@ -63,24 +63,28 @@ private struct LimitRows: View {
     if limit.isOn {
       HStack(spacing: 18) {
         Spacer()
-        stepper(.warning, limit.warning).fixedSize()
-        stepper(.critical, limit.critical).fixedSize()
+        stepper(.warning, limit.warning)
+        stepper(.critical, limit.critical)
       }
     }
   }
 
   private func stepper(_ level: AlarmLevel, _ value: Double) -> some View {
-    Stepper {
-      HStack(spacing: 5) {
-        Image(systemName: level.symbol).foregroundStyle(level == .critical ? Color.red : Color.orange)
-        Text(level.title).foregroundStyle(.secondary)
-        Text(metric.formatLimit(value)).monospacedDigit().frame(minWidth: 62, alignment: .trailing)
+    // The label is laid out here: a form stretches a stepper's own label over the whole row.
+    HStack(spacing: 5) {
+      Image(systemName: level.symbol).foregroundStyle(level == .critical ? Color.red : Color.orange)
+      Text(level.title).foregroundStyle(.secondary)
+      Text(metric.formatLimit(value)).monospacedDigit().frame(minWidth: 86, alignment: .trailing)
+      Stepper {
+        Text("\(metric.title), \(level.title)")
+      } onIncrement: {
+        step(level, 1)
+      } onDecrement: {
+        step(level, -1)
       }
-    } onIncrement: {
-      step(level, 1)
-    } onDecrement: {
-      step(level, -1)
+      .labelsHidden()
     }
+    .lineLimit(1)
   }
 
   private func step(_ level: AlarmLevel, _ steps: Int) {
