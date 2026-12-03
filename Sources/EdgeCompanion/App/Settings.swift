@@ -336,6 +336,10 @@ struct AppSettings: Codable, Equatable {
   var cardOpacities: [String: Double] = [:]
   /// Off shows every theme's still image.
   var liveBackgrounds = true
+  /// Shows the sky over `activeSkyPlace` in place of the theme's background.
+  var skyBackground = false
+  /// Nil follows the widgets, see `widgetPlace`.
+  var skyPlace: WeatherPlace?
   /// The widgets, each with its own settings in `WidgetSlot.options`.
   var pages: [DashboardPage] = DashboardPage.defaultPages
   /// A shortcut returning a temperature, and an optional room label.
@@ -378,6 +382,8 @@ struct AppSettings: Codable, Equatable {
     theme = v(.theme, theme)
     cardOpacities = v(.cardOpacities, cardOpacities).mapValues { min(max($0, 0), 1) }
     liveBackgrounds = v(.liveBackgrounds, liveBackgrounds)
+    skyBackground = v(.skyBackground, skyBackground)
+    skyPlace = v(.skyPlace, skyPlace)
     pages = v(.pages, pages)
     // Every version that kept one set of settings per kind saved the launcher's items here.
     let sharedOptions = (try? decoder.container(keyedBy: LegacyKeys.self).contains(.launcherItems)) ?? false
@@ -469,9 +475,25 @@ extension AppSettings {
   /// How opaque the user made the current theme's cards, 0 to 1; nil leaves it to the theme.
   var themeOpacity: Double? { cardOpacities[theme.rawValue] }
 
+  /// The place of the first weather widget, or else of the first clock that has one.
+  var widgetPlace: WeatherPlace? {
+    let slots = pages.flatMap(\.slots)
+    return slots.first { $0.kind == .weather && $0.options.weatherPlace != nil }?.options.weatherPlace
+      ?? slots.first { $0.kind == .clock && $0.options.clock.needsPlace && $0.options.weatherPlace != nil }?.options.weatherPlace
+  }
+
+  /// The place whose sky is behind the dashboard; nil for the theme's own background.
+  var activeSkyPlace: WeatherPlace? { skyBackground ? skyPlace ?? widgetPlace : nil }
+
+  /// The theme as the dashboard shows it.
+  var dashboardTheme: DashboardTheme {
+    let theme = DashboardTheme.theme(theme)
+    return activeSkyPlace == nil ? theme : theme.overSky
+  }
+
   /// How opaque a widget's card is on the dashboard.
   func cardOpacity(of slot: WidgetSlot) -> Double {
-    slot.cardOpacity ?? themeOpacity ?? (slot.kind == .terminal ? 1 : DashboardTheme.theme(theme).cardOpacity)
+    slot.cardOpacity ?? themeOpacity ?? (slot.kind == .terminal ? 1 : dashboardTheme.cardOpacity)
   }
 
   /// `WidgetSlot.cardOpacity` of one placed widget. Writing to a widget that is gone does nothing.
