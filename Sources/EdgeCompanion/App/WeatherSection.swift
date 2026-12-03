@@ -13,9 +13,66 @@ struct WeatherSection: View {
   }
 }
 
+/// Settings → Color: the sky as it is now behind the dashboard, in any theme.
+struct SkyBackgroundSection: View {
+  @Binding var settings: AppSettings
+
+  var body: some View {
+    Section(tr("날씨와 시간에 따른 배경", "Weather and time of day background")) {
+      Toggle(isOn: $settings.skyBackground) {
+        Text(tr("지금 하늘을 배경으로", "Show the sky as it is now"))
+        Text(tr("어느 테마에서든 테마의 배경 대신 고른 지역의 하늘을 보여줘요. 해와 달, 노을, 구름, 비, 눈, 안개, 번개가 시간과 날씨를 따라 바뀌어요. 카드와 글자 색은 테마 그대로예요.",
+                "In any theme, replaces the theme's background with the sky over a place: sun and moon, dawn and dusk, clouds, rain, snow, fog and lightning, following the time and the weather. Cards and text keep the theme's colors."))
+      }
+      if settings.skyBackground {
+        WeatherPlacePicker(place: $settings.skyPlace, unset: settings.widgetPlace.map {
+          tr("위젯과 같게", "Same as the widget") + " · " + WeatherPlaceRows.label($0)
+        })
+        if settings.activeSkyPlace == nil {
+          Text(tr("지역을 고르면 하늘이 나와요.", "The sky appears once a place is set.")).font(.caption).foregroundStyle(.orange)
+        }
+        WeatherSourceNote()
+      }
+    }
+  }
+}
+
 /// The place, found by name, and the unit, for a weather widget or a clock showing the weather.
 struct WeatherPlaceRows: View {
   @Binding var options: WidgetOptions
+
+  var body: some View {
+    WeatherPlacePicker(place: $options.weatherPlace)
+    Picker(tr("온도 단위", "Temperature unit"), selection: $options.weatherUnit) {
+      Text(tr("시스템 설정", "System")).tag(WeatherUnit.system)
+      Text("°C").tag(WeatherUnit.celsius)
+      Text("°F").tag(WeatherUnit.fahrenheit)
+    }
+    WeatherSourceNote()
+  }
+
+  nonisolated static func label(_ place: WeatherPlace) -> String {
+    place.region.isEmpty ? place.name : "\(place.name) · \(place.region)"
+  }
+}
+
+private struct WeatherSourceNote: View {
+  var body: some View {
+    HStack {
+      Text(tr("검색어와 고른 지역의 좌표를 Open-Meteo로 보내요. Mac의 위치는 쓰지 않아요.",
+              "Your search and the chosen place's coordinates are sent to Open-Meteo. The Mac's location isn't used."))
+        .foregroundStyle(.secondary)
+      Spacer()
+      Link(tr("날씨 데이터: Open-Meteo.com", "Weather data by Open-Meteo.com"), destination: URL(string: "https://open-meteo.com/")!)
+    }
+    .font(.caption)
+  }
+}
+
+private struct WeatherPlacePicker: View {
+  @Binding var place: WeatherPlace?
+  /// Says what is used without a place; nil for nothing.
+  var unset: String?
   @State private var query = ""
   @State private var results: [WeatherPlace] = []
   @State private var message: String?
@@ -23,11 +80,11 @@ struct WeatherPlaceRows: View {
 
   var body: some View {
     LabeledContent(tr("지역", "Place")) {
-      if let place = options.weatherPlace {
-        Text(Self.label(place)).lineLimit(1)
-        Button(tr("지우기", "Clear")) { options.weatherPlace = nil }
+      if let place {
+        Text(WeatherPlaceRows.label(place)).lineLimit(1)
+        Button(tr("지우기", "Clear")) { self.place = nil }
       } else {
-        Text(tr("선택 안 됨", "Not set")).foregroundStyle(.secondary)
+        Text(unset ?? tr("선택 안 됨", "Not set")).foregroundStyle(.secondary).lineLimit(1)
       }
     }
     HStack {
@@ -38,25 +95,12 @@ struct WeatherPlaceRows: View {
     }
     ForEach(results, id: \.self) { place in
       HStack {
-        Text(Self.label(place)).lineLimit(1)
+        Text(WeatherPlaceRows.label(place)).lineLimit(1)
         Spacer()
         Button(tr("선택", "Choose")) { choose(place) }
       }
     }
     if let message { Text(message).font(.caption).foregroundStyle(.orange) }
-    Picker(tr("온도 단위", "Temperature unit"), selection: $options.weatherUnit) {
-      Text(tr("시스템 설정", "System")).tag(WeatherUnit.system)
-      Text("°C").tag(WeatherUnit.celsius)
-      Text("°F").tag(WeatherUnit.fahrenheit)
-    }
-    HStack {
-      Text(tr("검색어와 고른 지역의 좌표를 Open-Meteo로 보내요. Mac의 위치는 쓰지 않아요.",
-              "Your search and the chosen place's coordinates are sent to Open-Meteo. The Mac's location isn't used."))
-        .foregroundStyle(.secondary)
-      Spacer()
-      Link(tr("날씨 데이터: Open-Meteo.com", "Weather data by Open-Meteo.com"), destination: URL(string: "https://open-meteo.com/")!)
-    }
-    .font(.caption)
   }
 
   private func search() {
@@ -77,12 +121,8 @@ struct WeatherPlaceRows: View {
   }
 
   private func choose(_ place: WeatherPlace) {
-    options.weatherPlace = place
+    self.place = place
     results = []
     query = ""
-  }
-
-  nonisolated static func label(_ place: WeatherPlace) -> String {
-    place.region.isEmpty ? place.name : "\(place.name) · \(place.region)"
   }
 }
