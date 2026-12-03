@@ -483,6 +483,12 @@ extension AppSettings {
     pages[at.page].slots.insert(pages[at.page].slots.remove(at: at.slot), at: index)
   }
 
+  /// Moves the page to another place in the order.
+  mutating func reorderPage(_ id: UUID, to index: Int) {
+    guard let from = pages.firstIndex(where: { $0.id == id }), pages.indices.contains(index), index != from else { return }
+    pages.insert(pages.remove(at: from), at: index)
+  }
+
   /// Swaps the widget with its neighbour in the page's order.
   mutating func shiftWidget(_ id: UUID, by delta: Int) {
     guard let at = location(of: id) else { return }

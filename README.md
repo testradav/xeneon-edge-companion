@@ -149,6 +149,8 @@ display mode, applies color presets and opens Settings.
   it. The settings below the layout are those of the tile you clicked, and change only that widget.
   Removing a widget removes its settings. "Empty space" tiles can be used for gaps.
   Sizes, widgets and pages without enough room are disabled.
+- Drag a page's tab above the layout to change the order of the pages. The Edge keeps showing the page
+  it is on.
 - "Add widget…" lists the widgets by family: Monitors, Time & date, Weather, Photos & video, Music &
   sound, Web pages, Social, Finance, Developer, Mac controls and Layout. Pick a family, or search all
   of them by name or by what a widget shows. "Add all" beside a family adds one of each of its widgets:
