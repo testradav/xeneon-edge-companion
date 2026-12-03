@@ -2,24 +2,25 @@ import AppKit
 import EdgeCore
 import SwiftUI
 
-/// The glowing edge of a widget with a reading past its limit: it pulses until tapped, then stays on.
+/// The alarm of a widget with a reading past its limit: the whole card flashes in the level's colour
+/// until tapped, then only its edge stays lit.
 struct AlarmEdge: View {
   let slotID: UUID
 
   var body: some View {
     if let state = AlarmCenter.shared.summary(slotID) {
-      AlarmGlow(color: NSColor(state.level.color), period: state.isAcknowledged ? nil : state.level == .critical ? 0.5 : 1.1, shape: Theme.cardShape)
+      AlarmGlow(color: NSColor(state.level.color), period: state.isAcknowledged ? nil : state.level == .critical ? 0.5 : 0.8, shape: Theme.cardShape)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
   }
 }
 
-/// Drawn and animated by Core Animation, so the window server does the pulsing and the app doesn't
+/// Drawn and animated by Core Animation, so the window server does the flashing and the app doesn't
 /// redraw anything meanwhile.
 private struct AlarmGlow: NSViewRepresentable {
   let color: NSColor
-  /// Seconds from bright to dim; nil stays bright.
+  /// Seconds from bright to dim; nil lights only the edge, steadily.
   let period: Double?
   let shape: CardShape
 
@@ -30,6 +31,8 @@ private struct AlarmGlow: NSViewRepresentable {
   }
 
   final class GlowView: NSView {
+    /// Colours the whole card while it flashes, thin enough to read through.
+    private let fill = CAShapeLayer()
     /// Ever narrower strokes, whose sum fades towards the middle of the card.
     private let glow = (0 ..< 5).map { _ in CAShapeLayer() }
     private let line = CAShapeLayer()
@@ -39,6 +42,7 @@ private struct AlarmGlow: NSViewRepresentable {
     override init(frame: NSRect) {
       super.init(frame: frame)
       wantsLayer = true
+      layer?.addSublayer(fill)
       // Strokes are centred on the edge and clipped to the card, so half their width shows.
       for (i, stroke) in (glow + [line]).enumerated() {
         stroke.fillColor = nil
@@ -57,6 +61,8 @@ private struct AlarmGlow: NSViewRepresentable {
       self.outline = outline
       for stroke in glow { stroke.strokeColor = color.withAlphaComponent(0.11).cgColor }
       line.strokeColor = color.cgColor
+      fill.fillColor = color.withAlphaComponent(0.34).cgColor
+      fill.isHidden = period == nil
       needsLayout = true
       guard period != self.period || layer?.animation(forKey: "pulse") == nil else { return }
       self.period = period
@@ -72,7 +78,7 @@ private struct AlarmGlow: NSViewRepresentable {
       let mask = CAShapeLayer()
       mask.path = path
       layer?.mask = mask
-      for sublayer in glow + [line] {
+      for sublayer in [fill] + glow + [line] {
         sublayer.frame = bounds
         sublayer.path = path
       }
@@ -90,7 +96,7 @@ private struct AlarmGlow: NSViewRepresentable {
       guard let period, window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
       let animation = CABasicAnimation(keyPath: "opacity")
       animation.fromValue = 1
-      animation.toValue = 0.15
+      animation.toValue = 0.08
       animation.duration = period
       animation.autoreverses = true
       animation.repeatCount = .infinity

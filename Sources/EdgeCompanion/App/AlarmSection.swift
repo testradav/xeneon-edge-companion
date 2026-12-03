@@ -104,8 +104,8 @@ extension AlarmSettings {
   }
 
   static var note: String {
-    tr("한도를 넘으면 위젯 테두리가 주황(주의)이나 빨강(위험)으로 깜빡여요. 위젯을 누르면 깜빡임과 소리가 멈춰요. 대시보드가 보이는 동안에만 확인해요.",
-       "Past a limit the widget's edge flashes amber (warning) or red (critical). Tap the widget to stop the flashing and the sound. Limits are checked while the dashboard is showing.")
+    tr("한도를 넘으면 위젯 전체가 주황(주의)이나 빨강(위험)으로 깜빡여요. 위젯을 누르면 깜빡임과 소리가 멈춰요. 대시보드가 보이는 동안에만 확인해요.",
+       "Past a limit the whole widget flashes amber (warning) or red (critical). Tap the widget to stop the flashing and the sound. Limits are checked while the dashboard is showing.")
   }
 }
 

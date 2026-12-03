@@ -30,7 +30,7 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   widget, from 1×1 to the full panel. The others go deeper: temperature sensors, chip clocks, power
   flow, memory pressure, storage and SSD health, network quality, app activity, battery detail and
   diagnostics.
-- Each monitor has its own warning and critical limits. Past one, the widget's edge flashes amber or
+- Each monitor has its own warning and critical limits. Past one, the whole widget flashes amber or
   red and names the reading; a sound and a banner while another page is showing are optional.
 - Any widget can be placed as often as you like, each with its own settings: two clocks with
   different faces, several web pages, weather for several places, separate timers and terminals.
