@@ -36,7 +36,7 @@ struct DashboardView: View {
     }
     .overlay { SpotifyOverlay() }
     .overlay { NotificationOverlay() }
-    .background(ThemeBackground(palette: ThemeStore.shared.palette))
+    .background(DashboardBackground())
     .preferredColorScheme(Theme.colorScheme)
     .onReceive(NotificationCenter.default.publisher(for: .edgeDashboardSwipe)) { note in
       guard let swipe = note.object as? DashboardSwipe else { return }
