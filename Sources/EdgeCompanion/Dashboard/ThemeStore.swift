@@ -11,10 +11,13 @@ import SwiftUI
   private(set) var palette = ThemePalette(.theme(.midnight))
   /// How opaque the user made this theme's cards; nil leaves it to the theme.
   private(set) var cardOpacity: Double?
+  /// Whether themes that have a moving background may use it.
+  private(set) var isLive = true
 
   func apply(_ settings: AppSettings) {
     if settings.theme != palette.theme.id { palette = ThemePalette(.theme(settings.theme)) }
     if settings.themeOpacity != cardOpacity { cardOpacity = settings.themeOpacity }
+    if settings.liveBackgrounds != isLive { isLive = settings.liveBackgrounds }
   }
 }
 

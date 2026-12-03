@@ -74,7 +74,8 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   layout editor in Settings.
 - 80 dashboard themes in eight families of ten (Essentials, Nature, Sky, Space, Technology,
   Futuristic, Materials and Abstract), 12 of them light. Each has its own background, widget and
-  terminal colors and widget borders. Transparency is adjustable per theme and per widget.
+  terminal colors and widget borders. Transparency is adjustable per theme and per widget, and 39 of
+  the themes have a moving background.
 - Panel white balance over DDC/CI. The values are stored in the panel, so they stay after the
   app quits. The D65 preset corrects the bluish factory white.
 - In dashboard mode the mouse pointer can't enter the Edge (hold <kbd>Option</kbd> to let it in),
@@ -235,16 +236,23 @@ or hold it on the Edge for two seconds; that value stays in every theme until yo
 A card made clearer than the theme's own puts a soft halo behind its text. Terminals stay solid until
 you change the transparency, and a web page covers its whole card.
 
-| Family | Themes (☀︎ = light) |
+The themes marked ▶ have a moving background instead of a still image: drifting clouds and mist, rain,
+snow, a turning galaxy, signals on a circuit board, a grid rushing by. Moving backgrounds in the same place
+turns them all off. They stand still with macOS's Reduce Motion or Low Power Mode on, and stop while the
+dashboard is hidden or the Edge is asleep; on battery alone they keep moving. They are drawn 20 or 30
+times a second. On an M4 that takes 2–3% of one CPU core and, of the GPU at its lowest clock, 1–9%
+depending on the theme.
+
+| Family | Themes (☀︎ = light, ▶ = moving) |
 |---|---|
 | Essentials | Midnight, Graphite, Daylight ☀︎, Slate, Navy, Onyx, Espresso, Burgundy, Porcelain ☀︎, Linen ☀︎ |
-| Nature | Aurora, Forest, Ember, Ocean, Glacier ☀︎, Canyon, Autumn, Meadow ☀︎, Lagoon, Lavender |
-| Sky | Dawn, Azure ☀︎, Overcast ☀︎, Golden Hour, Dusk, Moonlight, Starlight, Storm, Rain, Snowfall |
-| Space | Nebula, Galaxy, Eclipse, Lunar, Mars, Saturn, Orbit, Supernova, Solar, Deep Space |
-| Technology | Circuit, Blueprint, Oscilloscope, Amber Terminal, Data Center, Fiber, Silicon, Radar, Network, Binary |
-| Futuristic | Synthwave, Neon City, Hologram, Hyperspace, Reactor, Quantum, Lattice, Wireframe, Chrome, Plasma |
+| Nature | Aurora ▶, Forest ▶, Ember, Ocean ▶, Glacier ☀︎, Canyon, Autumn ▶, Meadow ☀︎, Lagoon ▶, Lavender |
+| Sky | Dawn, Azure ☀︎ ▶, Overcast ☀︎, Golden Hour, Dusk, Moonlight ▶, Starlight ▶, Storm ▶, Rain ▶, Snowfall ▶ |
+| Space | Nebula ▶, Galaxy ▶, Eclipse ▶, Lunar, Mars, Saturn, Orbit ▶, Supernova ▶, Solar ▶, Deep Space |
+| Technology | Circuit ▶, Blueprint, Oscilloscope ▶, Amber Terminal ▶, Data Center ▶, Fiber ▶, Silicon, Radar ▶, Network ▶, Binary ▶ |
+| Futuristic | Synthwave ▶, Neon City ▶, Hologram ▶, Hyperspace ▶, Reactor ▶, Quantum ▶, Lattice ▶, Wireframe, Chrome ▶, Plasma ▶ |
 | Materials | Marble ☀︎, Nero, Walnut, Birch ☀︎, Steel, Copper, Carbon Fiber, Velvet, Concrete, Malachite |
-| Abstract | Silk, Prism, Mosaic, Papercut ☀︎, Bauhaus, Ink Wash ☀︎, Bloom, Zen ☀︎, Origami, Halftone |
+| Abstract | Silk ▶, Prism ▶, Mosaic, Papercut ☀︎, Bauhaus, Ink Wash ☀︎ ▶, Bloom ▶, Zen ☀︎, Origami, Halftone ▶ |
 
 ### Color
 
@@ -336,6 +344,9 @@ colors, from which `ThemeRecipe.swift` derives the rest; the tests check that te
 enough contrast, also over the images. `ThemeFrames.swift` describes each theme's frame, and
 `CardChrome.swift` draws it. The images (`Resources/Themes`) are drawn by the code in
 `scripts/theme-backgrounds`. Widgets take every color from `Theme`, so they follow the selected theme.
+The moving backgrounds are Metal shaders in `Resources/Themes/Live.metal`, one function per theme.
+`LiveScene.swift` says which themes have one and compiles them when first needed, so building the app
+doesn't take Xcode. The tests draw every scene at several moments and check the text over it.
 
 ```sh
 scripts/test.sh                                   # unit tests
