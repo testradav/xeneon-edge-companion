@@ -287,7 +287,10 @@ private struct WeatherSettings: View {
   @Binding var options: WidgetOptions
 
   var body: some View {
-    TouchGroup(title: tr("날씨", "Weather")) { PlaceRows(options: $options) }
+    TouchGroup(title: tr("날씨", "Weather")) {
+      PlaceRows(options: $options)
+      TouchToggle(title: tr("하늘 배경", "Sky background"), isOn: $options.weatherSky)
+    }
   }
 }
 

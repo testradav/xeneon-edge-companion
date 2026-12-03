@@ -144,7 +144,33 @@ public enum ClockCalendar {
   }
 }
 
-/// Sunrise and sunset worked out on the Mac (NOAA's equations, good to a minute or two).
+/// The sun's yearly motion (NOAA's equations).
+struct SolarMotion {
+  /// Radians north of the equator.
+  let declination: Double
+  /// Minutes a sundial is ahead of mean solar time.
+  let equation: Double
+
+  init(at date: Date) {
+    let century = (date.timeIntervalSince1970 / 86400 + 2440587.5 - 2451545) / 36525
+    func rad(_ d: Double) -> Double { d * .pi / 180 }
+    let meanLongitude = rad((280.46646 + century * (36000.76983 + century * 0.0003032)).truncatingRemainder(dividingBy: 360))
+    let anomaly = rad(357.52911 + century * (35999.05029 - 0.0001537 * century))
+    let eccentricity = 0.016708634 - century * (0.000042037 + 0.0000001267 * century)
+    let center = sin(anomaly) * (1.914602 - century * (0.004817 + 0.000014 * century))
+      + sin(2 * anomaly) * (0.019993 - 0.000101 * century) + sin(3 * anomaly) * 0.000289
+    let node = rad(125.04 - 1934.136 * century)
+    let apparent = meanLongitude + rad(center - 0.00569 - 0.00478 * sin(node))
+    let tilt = rad(23.4392911 - 0.0130042 * century + 0.00256 * cos(node))
+    declination = asin(sin(tilt) * sin(apparent))
+    let y = pow(tan(tilt / 2), 2)
+    equation = 4 * 180 / .pi * (y * sin(2 * meanLongitude) - 2 * eccentricity * sin(anomaly)
+      + 4 * eccentricity * y * sin(anomaly) * cos(2 * meanLongitude)
+      - 0.5 * y * y * sin(4 * meanLongitude) - 1.25 * eccentricity * eccentricity * sin(2 * anomaly))
+  }
+}
+
+/// Sunrise and sunset worked out on the Mac (good to a minute or two).
 public enum SunTimes: Equatable, Sendable {
   case day(sunrise: Date, sunset: Date)
   case alwaysUp, alwaysDown
@@ -155,21 +181,8 @@ public enum SunTimes: Equatable, Sendable {
     let start = calendar.startOfDay(for: date)
     // Solar noon nearest to the place's own midday.
     let noon = start.addingTimeInterval(43200)
-    let century = (noon.timeIntervalSince1970 / 86400 + 2440587.5 - 2451545) / 36525
+    let sun = SolarMotion(at: noon), declination = sun.declination
     func rad(_ d: Double) -> Double { d * .pi / 180 }
-    let meanLongitude = rad((280.46646 + century * (36000.76983 + century * 0.0003032)).truncatingRemainder(dividingBy: 360))
-    let anomaly = rad(357.52911 + century * (35999.05029 - 0.0001537 * century))
-    let eccentricity = 0.016708634 - century * (0.000042037 + 0.0000001267 * century)
-    let center = sin(anomaly) * (1.914602 - century * (0.004817 + 0.000014 * century))
-      + sin(2 * anomaly) * (0.019993 - 0.000101 * century) + sin(3 * anomaly) * 0.000289
-    let node = rad(125.04 - 1934.136 * century)
-    let apparent = meanLongitude + rad(center - 0.00569 - 0.00478 * sin(node))
-    let tilt = rad(23.4392911 - 0.0130042 * century + 0.00256 * cos(node))
-    let declination = asin(sin(tilt) * sin(apparent))
-    let y = pow(tan(tilt / 2), 2)
-    let equation = 4 * 180 / .pi * (y * sin(2 * meanLongitude) - 2 * eccentricity * sin(anomaly)
-      + 4 * eccentricity * y * sin(anomaly) * cos(2 * meanLongitude)
-      - 0.5 * y * y * sin(4 * meanLongitude) - 1.25 * eccentricity * eccentricity * sin(2 * anomaly))
     // 90.833°: the sun's upper edge on the horizon, with refraction.
     let cosine = cos(rad(90.833)) / (cos(rad(latitude)) * cos(declination)) - tan(rad(latitude)) * tan(declination)
     guard cosine <= 1 else { self = .alwaysDown; return }
@@ -177,7 +190,7 @@ public enum SunTimes: Equatable, Sendable {
     let half = acos(cosine) * 180 / .pi * 4
     // Minutes after 00:00 UTC, moved to the day whose solar noon is closest to local midday.
     let utcDay = (noon.timeIntervalSince1970 / 86400).rounded(.down) * 86400
-    var transit = utcDay + (720 - 4 * longitude - equation) * 60
+    var transit = utcDay + (720 - 4 * longitude - sun.equation) * 60
     transit += ((noon.timeIntervalSince1970 - transit) / 86400).rounded() * 86400
     self = .day(sunrise: Date(timeIntervalSince1970: transit - half * 60), sunset: Date(timeIntervalSince1970: transit + half * 60))
   }
@@ -186,13 +199,17 @@ public enum SunTimes: Equatable, Sendable {
 public enum MoonPhase: Int, CaseIterable, Sendable {
   case new, waxingCrescent, firstQuarter, waxingGibbous, full, waningGibbous, lastQuarter, waningCrescent
 
-  /// From the mean lunar month, so up to about half a day off.
   public init(at date: Date) {
+    self = MoonPhase(rawValue: Int((Self.month(at: date) * 8).rounded()) % 8) ?? .new
+  }
+
+  /// The part of the lunar month gone by since new moon, from its mean length, so up to about half a
+  /// day off.
+  static func month(at date: Date) -> Double {
     let month = 29.530588853
     let newMoon = 947182440.0   // 2000-01-06 18:14 UTC
     let age = ((date.timeIntervalSince1970 - newMoon) / 86400 / month)
-    let fraction = age - age.rounded(.down)
-    self = MoonPhase(rawValue: Int((fraction * 8).rounded()) % 8) ?? .new
+    return age - age.rounded(.down)
   }
 
   public var symbol: String {
