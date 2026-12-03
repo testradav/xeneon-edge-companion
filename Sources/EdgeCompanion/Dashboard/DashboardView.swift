@@ -120,7 +120,7 @@ struct PageGrid: View {
   var body: some View {
     GeometryReader { geo in
       let cells = GridLayout.Cells(in: geo.size, gap: Theme.gap)
-      let placements = GridLayout.pack(page.slots.map(\.size)) ?? []
+      let placements = page.placements
       ZStack(alignment: .topLeading) {
         // Identified by widget, so one that changes places keeps its state and never takes over
         // that of another widget of its kind.

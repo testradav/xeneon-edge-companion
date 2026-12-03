@@ -1,4 +1,4 @@
-"""Reads the live app's saved dashboard layout (widget kinds and sizes only).
+"""Reads the live app's saved dashboard layout (widget kinds, sizes and saved positions only).
 
   layout.py list                  print every page's widgets
   layout.py check Settings.swift  fail if a placed widget's kind is missing from WidgetKind
@@ -27,10 +27,16 @@ def known_kinds(path):
     return {name.strip() for line in lines for name in line.split(',')}
 
 
+def describe(slot):
+    spot = slot.get('spot')
+    place = f" at {spot['column']},{spot['row']}" if spot else ''
+    return f"{slot['kind']} {json.dumps(slot.get('size'))}{place}"
+
+
 command = sys.argv[1] if len(sys.argv) > 1 else ''
 if command == 'list':
     for number, page in enumerate(pages(), 1):
-        print(f'page {number}:', ', '.join(f"{s['kind']} {json.dumps(s.get('size'))}" for s in page['slots']))
+        print(f'page {number}:', ', '.join(describe(s) for s in page['slots']))
 elif command == 'check' and len(sys.argv) == 3:
     known = known_kinds(sys.argv[2])
     placed = {s['kind'] for page in pages() for s in page['slots']}

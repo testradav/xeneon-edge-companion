@@ -51,7 +51,7 @@ final class WidgetFlip: ObservableObject {
   }
 
   private var placements: [(slot: WidgetSlot, placement: EdgeCore.GridLayout.Placement)] {
-    (EdgeCore.GridLayout.pack(page.slots.map(\.size)) ?? []).map { (page.slots[$0.index], $0) }
+    page.placements.map { (page.slots[$0.index], $0) }
   }
 
   private func frame(_ p: EdgeCore.GridLayout.Placement) -> CGRect {
