@@ -331,6 +331,8 @@ struct AppSettings: Codable, Equatable {
   var theme: DashboardTheme.ID = .midnight
   /// How opaque the user made the cards of each theme, by its ID; one that isn't here keeps its own.
   var cardOpacities: [String: Double] = [:]
+  /// Off shows every theme's still image.
+  var liveBackgrounds = true
   /// The widgets, each with its own settings in `WidgetSlot.options`.
   var pages: [DashboardPage] = DashboardPage.defaultPages
   /// A shortcut returning a temperature, and an optional room label.
@@ -372,6 +374,7 @@ struct AppSettings: Codable, Equatable {
     ensureNativeResolution = v(.ensureNativeResolution, ensureNativeResolution)
     theme = v(.theme, theme)
     cardOpacities = v(.cardOpacities, cardOpacities).mapValues { min(max($0, 0), 1) }
+    liveBackgrounds = v(.liveBackgrounds, liveBackgrounds)
     pages = v(.pages, pages)
     // Every version that kept one set of settings per kind saved the launcher's items here.
     let sharedOptions = (try? decoder.container(keyedBy: LegacyKeys.self).contains(.launcherItems)) ?? false
