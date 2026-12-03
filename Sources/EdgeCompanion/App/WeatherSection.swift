@@ -8,6 +8,7 @@ struct WeatherSection: View {
   var body: some View {
     Section(tr("날씨 위젯", "Weather widget")) {
       WeatherPlaceRows(options: $options)
+      Toggle(tr("하늘 배경", "Sky background"), isOn: $options.weatherSky)
     }
   }
 }

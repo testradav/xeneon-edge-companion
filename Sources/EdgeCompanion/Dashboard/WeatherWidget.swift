@@ -7,11 +7,11 @@ struct WeatherWidget: View {
   let options: WidgetOptions
 
   var body: some View {
-    WidgetCard {
-      if let place = options.weatherPlace {
-        // A new identity for another place, so each forecast is released by the view that retained it.
-        PlaceWeather(place: place, fahrenheit: options.weatherUnit.isFahrenheit, model: .at(place)).id(place)
-      } else {
+    if let place = options.weatherPlace {
+      // A new identity for another place, so each forecast is released by the view that retained it.
+      PlaceWeather(place: place, fahrenheit: options.weatherUnit.isFahrenheit, showsSky: options.weatherSky, model: .at(place)).id(place)
+    } else {
+      WidgetCard {
         WeatherMessage(text: tr("설정 → 대시보드에서 이 위젯을 누르고 지역을 골라 주세요", "Click this widget in Settings → Dashboard and choose a place"))
       }
     }
@@ -21,22 +21,52 @@ struct WeatherWidget: View {
 private struct PlaceWeather: View {
   let place: WeatherPlace
   let fahrenheit: Bool
+  let showsSky: Bool
   @ObservedObject var model: WeatherModel
+  @Environment(\.cardOpacity) private var cardOpacity
 
   var body: some View {
-    Group {
+    let sky = showsSky ? model.forecast?.current : nil
+    WidgetCard {
+      if let sky { WeatherSky(place: place, current: sky) }
+    } content: {
       if let forecast = model.forecast {
         WeatherContent(place: place, forecast: forecast, fahrenheit: fahrenheit,
-                       outdated: model.failed && model.isStale, now: Date())
+                       outdated: model.failed && model.isStale, now: Date(), style: sky == nil ? .card : .sky)
       } else {
         WeatherMessage(text: model.failed
           ? tr("날씨를 불러오지 못했어요. 곧 다시 시도해요.", "Couldn't load the weather. Trying again soon.")
           : tr("날씨를 불러오는 중", "Loading the weather"))
       }
     }
+    // The sky covers the card however clear that is, and brings its own text colours.
+    .environment(\.cardOpacity, sky == nil ? cardOpacity : nil)
     .onAppear { model.retain() }
     .onDisappear { model.release() }
   }
+}
+
+/// The colours of a weather widget on the theme's card or on the sky.
+struct WeatherStyle {
+  let primary: Color
+  let secondary: Color
+  let tertiary: Color
+  let track: Color
+  let rain: Color
+  let low: Color
+  let high: Color
+  let warning: Color
+  var isSky = false
+
+  static var card: WeatherStyle {
+    WeatherStyle(primary: Theme.textPrimary, secondary: Theme.textSecondary, tertiary: Theme.textTertiary, track: Theme.track,
+                 rain: Theme.netIn, low: Theme.netIn, high: Theme.heat, warning: Theme.warning)
+  }
+
+  static let sky = WeatherStyle(
+    primary: Color(WeatherInk.primary), secondary: Color(WeatherInk.secondary), tertiary: Color(WeatherInk.tertiary),
+    track: Color(WeatherInk.track), rain: Color(WeatherInk.rain), low: Color(WeatherInk.rain), high: Color(WeatherInk.warm),
+    warning: Color(WeatherInk.warm), isSky: true)
 }
 
 private struct WeatherMessage: View {
@@ -64,18 +94,24 @@ struct WeatherContent: View {
   /// Requests keep failing and the values shown are over an hour old.
   let outdated: Bool
   let now: Date
+  let style: WeatherStyle
 
   var body: some View {
     let hours = forecast.hours(from: now), days = forecast.days(from: now)
     GeometryReader { geo in
       let w = geo.size.width, h = geo.size.height
       Group {
-        if h >= 480 { tall(hours, days, w: w) }
-        else if w >= 560 { wide(hours, days, w: w) }
-        else { compact(hours, days, w: w) }
+        switch WeatherLayout(content: geo.size) {
+        case .tall: tall(hours, days, w: w)
+        case .wide: wide(hours, days, w: w)
+        case .compact: compact(hours, days, w: w)
+        }
       }
       .frame(width: w, height: h, alignment: .topLeading)
     }
+    .shadow(color: .black.opacity(style.isSky ? 0.4 : 0), radius: style.isSky ? 2 : 0, y: style.isSky ? 1 : 0)
+    // Multicolour symbols are drawn for what is behind them.
+    .environment(\.colorScheme, style.isSky ? .dark : Theme.colorScheme)
   }
 
   // MARK: Layouts
@@ -104,7 +140,7 @@ struct WeatherContent: View {
       VStack(spacing: 0) {
         hourStrip(hours, count: slots(w - 228))
         Spacer(minLength: 10)
-        Rectangle().fill(Theme.track).frame(height: 1)
+        Rectangle().fill(style.track).frame(height: 1)
         Spacer(minLength: 10)
         dayStrip(days, count: min(slots(w - 228), 7))
       }
@@ -142,10 +178,10 @@ struct WeatherContent: View {
     HStack(spacing: 7) {
       Text(place.name)
         .font(Theme.text(16, weight: .medium))
-        .foregroundStyle(Theme.textSecondary)
+        .foregroundStyle(style.secondary)
         .lineLimit(1)
       if outdated {
-        Circle().fill(Theme.warning).frame(width: 5, height: 5)
+        Circle().fill(style.warning).frame(width: 5, height: 5)
           .help(tr("날씨를 갱신하지 못했어요", "The weather hasn't updated"))
       }
     }
@@ -155,10 +191,10 @@ struct WeatherContent: View {
     HStack(spacing: 14) {
       Text(degrees(forecast.current.temperature))
         .font(Theme.number(size, weight: .bold))
-        .foregroundStyle(Theme.textPrimary)
+        .foregroundStyle(style.primary)
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-      WeatherIcon(condition: forecast.current.condition, isDay: forecast.current.isDay, size: size * 0.62)
+      WeatherIcon(condition: forecast.current.condition, isDay: forecast.current.isDay, size: size * 0.62, style: style)
     }
   }
 
@@ -167,12 +203,12 @@ struct WeatherContent: View {
       if let condition = forecast.current.condition {
         Text(condition.title)
           .font(Theme.text(18, weight: .semibold))
-          .foregroundStyle(Theme.textPrimary)
+          .foregroundStyle(style.primary)
       }
       if let today {
         HStack(spacing: 12) {
-          extremum(today.high, symbol: "arrow.up", tint: Theme.heat)
-          extremum(today.low, symbol: "arrow.down", tint: Theme.netIn)
+          extremum(today.high, symbol: "arrow.up", tint: style.high)
+          extremum(today.low, symbol: "arrow.down", tint: style.low)
         }
       }
     }
@@ -182,7 +218,7 @@ struct WeatherContent: View {
   private func extremum(_ celsius: Double, symbol: String, tint: Color) -> some View {
     HStack(spacing: 4) {
       Image(systemName: symbol).font(.system(size: 11, weight: .bold)).foregroundStyle(tint)
-      Text(degrees(celsius)).font(Theme.number(16, weight: .medium)).foregroundStyle(Theme.textSecondary)
+      Text(degrees(celsius)).font(Theme.number(16, weight: .medium)).foregroundStyle(style.secondary)
     }
   }
 
@@ -200,7 +236,7 @@ struct WeatherContent: View {
       Image(systemName: symbol).font(.system(size: 13)).frame(width: 18)
       Text(text).font(Theme.text(14, weight: .medium)).monospacedDigit().lineLimit(1)
     }
-    .foregroundStyle(Theme.textSecondary)
+    .foregroundStyle(style.secondary)
   }
 
   private func hourStrip(_ hours: [WeatherForecast.Hour], count: Int) -> some View {
@@ -208,7 +244,7 @@ struct WeatherContent: View {
       ForEach(Array(hours.prefix(count).enumerated()), id: \.element.date) { i, hour in
         column(title: i == 0 ? tr("지금", "Now") : WeatherDates.hour(hour.date, in: forecast.timeZone),
                condition: hour.condition, isDay: hour.isDay, precipitation: hour.precipitation) {
-          Text(degrees(hour.temperature)).foregroundStyle(Theme.textPrimary)
+          Text(degrees(hour.temperature)).foregroundStyle(style.primary)
         }
       }
     }
@@ -219,8 +255,8 @@ struct WeatherContent: View {
       ForEach(Array(days.prefix(count).enumerated()), id: \.element.date) { i, day in
         column(title: dayName(day, index: i), condition: day.condition, isDay: true, precipitation: day.precipitation) {
           HStack(spacing: 5) {
-            Text(degrees(day.high)).foregroundStyle(Theme.textPrimary)
-            Text(degrees(day.low)).foregroundStyle(Theme.textTertiary)
+            Text(degrees(day.high)).foregroundStyle(style.primary)
+            Text(degrees(day.low)).foregroundStyle(style.tertiary)
           }
         }
       }
@@ -230,10 +266,10 @@ struct WeatherContent: View {
   private func column<Value: View>(title: String, condition: WeatherCondition?, isDay: Bool, precipitation: Double?,
                                    @ViewBuilder value: () -> Value) -> some View {
     VStack(spacing: 5) {
-      Text(title).font(Theme.text(13, weight: .medium)).foregroundStyle(Theme.textSecondary)
-      WeatherIcon(condition: condition, isDay: isDay, size: 24).frame(height: 30)
+      Text(title).font(Theme.text(13, weight: .medium)).foregroundStyle(style.secondary)
+      WeatherIcon(condition: condition, isDay: isDay, size: 24, style: style).frame(height: 30)
       // Always takes its line, so the columns stay aligned.
-      Text(chance(precipitation) ?? " ").font(Theme.number(12, weight: .medium)).foregroundStyle(Theme.netIn)
+      Text(chance(precipitation) ?? " ").font(Theme.number(12, weight: .medium)).foregroundStyle(style.rain)
       value().font(Theme.number(16, weight: .semibold))
     }
     .lineLimit(1)
@@ -247,19 +283,19 @@ struct WeatherContent: View {
       ForEach(Array(days.enumerated()), id: \.element.date) { i, day in
         HStack(spacing: 8) {
           Text(dayName(day, index: i))
-            .font(Theme.text(15, weight: .medium)).foregroundStyle(Theme.textPrimary)
+            .font(Theme.text(15, weight: .medium)).foregroundStyle(style.primary)
             .frame(width: 46, alignment: .leading)
           VStack(spacing: 0) {
-            WeatherIcon(condition: day.condition, isDay: true, size: 19)
+            WeatherIcon(condition: day.condition, isDay: true, size: 19, style: style)
             if let chance = chance(day.precipitation) {
-              Text(chance).font(Theme.number(11, weight: .medium)).foregroundStyle(Theme.netIn)
+              Text(chance).font(Theme.number(11, weight: .medium)).foregroundStyle(style.rain)
             }
           }
           .frame(width: 38)
-          Text(degrees(day.low)).font(Theme.number(15, weight: .medium)).foregroundStyle(Theme.textTertiary)
+          Text(degrees(day.low)).font(Theme.number(15, weight: .medium)).foregroundStyle(style.tertiary)
             .frame(width: 40, alignment: .trailing)
-          TemperatureRange(low: day.low, high: day.high, in: low ... max(high, low + 1))
-          Text(degrees(day.high)).font(Theme.number(15, weight: .semibold)).foregroundStyle(Theme.textPrimary)
+          TemperatureRange(low: day.low, high: day.high, in: low ... max(high, low + 1), style: style)
+          Text(degrees(day.high)).font(Theme.number(15, weight: .semibold)).foregroundStyle(style.primary)
             .frame(width: 40, alignment: .trailing)
         }
         .lineLimit(1)
@@ -287,12 +323,13 @@ private struct WeatherIcon: View {
   let condition: WeatherCondition?
   let isDay: Bool
   let size: CGFloat
+  let style: WeatherStyle
 
   var body: some View {
     Image(systemName: condition?.symbol(isDay: isDay) ?? "questionmark")
       .symbolRenderingMode(.multicolor)
       .font(.system(size: size))
-      .foregroundStyle(Theme.textSecondary)
+      .foregroundStyle(style.secondary)
       .accessibilityLabel(condition?.title ?? "")
   }
 }
@@ -302,11 +339,13 @@ private struct TemperatureRange: View {
   let low: Double
   let high: Double
   let range: ClosedRange<Double>
+  let style: WeatherStyle
 
-  init(low: Double, high: Double, in range: ClosedRange<Double>) {
+  init(low: Double, high: Double, in range: ClosedRange<Double>, style: WeatherStyle) {
     self.low = low
     self.high = high
     self.range = range
+    self.style = style
   }
 
   var body: some View {
@@ -314,9 +353,9 @@ private struct TemperatureRange: View {
       let scale = geo.size.width / (range.upperBound - range.lowerBound)
       let width = max(6, (high - low) * scale)
       ZStack(alignment: .leading) {
-        Capsule().fill(Theme.track)
+        Capsule().fill(style.track)
         Capsule()
-          .fill(LinearGradient(colors: [Theme.netIn, Theme.heat], startPoint: .leading, endPoint: .trailing))
+          .fill(LinearGradient(colors: [style.low, style.high], startPoint: .leading, endPoint: .trailing))
           .frame(width: width)
           .offset(x: min((low - range.lowerBound) * scale, geo.size.width - width))
       }

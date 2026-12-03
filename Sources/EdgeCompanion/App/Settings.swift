@@ -95,6 +95,8 @@ struct WidgetOptions: Codable, Equatable {
   /// Place shown by a weather widget, or by a clock with weather or sunrise, picked from a search.
   var weatherPlace: WeatherPlace?
   var weatherUnit: WeatherUnit = .system
+  /// Whether a weather widget stands on the sky as it is at the place, instead of the theme's card.
+  var weatherSky = true
   /// Yahoo Finance symbols, in order.
   var stockSymbols = ["^GSPC", "^IXIC", "AAPL", "MSFT", "NVDA"]
   /// Calendars left out, by EventKit identifier.
@@ -131,6 +133,7 @@ struct WidgetOptions: Codable, Equatable {
     clock = v(.clock, clock)
     weatherPlace = v(.weatherPlace, weatherPlace)
     weatherUnit = v(.weatherUnit, weatherUnit)
+    weatherSky = v(.weatherSky, weatherSky)
     stockSymbols = StockSymbols.clean(v(.stockSymbols, stockSymbols))
     hiddenCalendars = v(.hiddenCalendars, hiddenCalendars)
     webURL = v(.webURL, webURL)
