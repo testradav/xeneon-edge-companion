@@ -2,7 +2,7 @@ import EdgeCore
 import SwiftUI
 
 /// Visual editor for dashboard pages: a scaled preview of the Edge where widgets can be dragged to
-/// reorder, tapped to resize or move between pages, and added or removed.
+/// any cell, tapped to resize or move between pages, and added or removed.
 struct LayoutEditor: View {
   @ObservedObject var store: SettingsStore
   @State private var pageIndex = 0
@@ -33,7 +33,7 @@ struct LayoutEditor: View {
       if let slot = selectedSlot {
         sizeControls(slot)
       } else {
-        Text(tr("위젯이나 페이지 탭을 끌어서 순서를 바꾸고, 위젯을 눌러서 크기와 설정을 바꿀 수 있어요.", "Drag widgets or page tabs to reorder; click a widget to change its size and settings."))
+        Text(tr("위젯을 원하는 칸으로 끌어 놓고, 눌러서 크기와 설정을 바꿀 수 있어요. 페이지 탭을 끌면 순서가 바뀌어요.", "Drag widgets to any cell; click one to change its size and settings. Drag page tabs to reorder."))
           .font(.caption).foregroundStyle(.secondary)
       }
 
@@ -71,7 +71,7 @@ struct LayoutEditor: View {
             .offset(x: inset + frame.minX, y: inset + frame.minY)
         }
         if let page {
-          let tiles = Self.arrange(page.slots, drag: drag, cells: cells)
+          let tiles = Self.arrange(page, drag: drag, cells: cells)
           if let drag, let target = tiles.first(where: { $0.slot.id == drag.id }) {
             let frame = cells.frame(target.placement)
             RoundedRectangle(cornerRadius: 6)
@@ -123,29 +123,25 @@ struct LayoutEditor: View {
   }
 
   /// The tiles as they would be if the dragged one were dropped now. Always worked out from the saved
-  /// order, so dragging back to the start restores it.
-  private static func arrange(_ slots: [WidgetSlot], drag: TileDrag?, cells: EdgeCore.GridLayout.Cells) -> [Tile] {
-    guard let drag, let target = dropIndex(slots, drag: drag, cells: cells) else {
-      return (EdgeCore.GridLayout.pack(slots.map(\.size)) ?? []).map { Tile(slot: slots[$0.index], placement: $0) }
+  /// places, so dragging back to the start restores them.
+  private static func arrange(_ page: DashboardPage, drag: TileDrag?, cells: EdgeCore.GridLayout.Cells) -> [Tile] {
+    let placements = page.placements
+    guard let drag, let target = dropTarget(page, drag: drag, cells: cells) else {
+      return placements.map { Tile(slot: page.slots[$0.index], placement: $0) }
     }
-    var order = slots
-    order.insert(order.remove(at: target.from), at: target.to)
-    return (EdgeCore.GridLayout.pack(order.map(\.size)) ?? []).map {
-      Tile(slot: order[$0.index], placement: $0, lifted: order[$0.index].id == drag.id ? target.origin : nil)
+    return EdgeCore.GridLayout.moving(target.index, of: placements, toColumn: target.column, row: target.row).map {
+      Tile(slot: page.slots[$0.index], placement: $0, lifted: $0.index == target.index ? target.origin : nil)
     }
   }
 
-  /// The dragged tile's place in the order now and after a drop, and its corner under the pointer.
-  private static func dropIndex(_ slots: [WidgetSlot], drag: TileDrag, cells: EdgeCore.GridLayout.Cells) -> (from: Int, to: Int, origin: CGPoint)? {
-    let sizes = slots.map(\.size)
-    guard let from = slots.firstIndex(where: { $0.id == drag.id }),
-          let placement = EdgeCore.GridLayout.pack(sizes)?.first(where: { $0.index == from }) else { return nil }
+  /// The dragged tile, its corner under the pointer, and that corner as a column and row.
+  private static func dropTarget(_ page: DashboardPage, drag: TileDrag, cells: EdgeCore.GridLayout.Cells) -> (index: Int, origin: CGPoint, column: Double, row: Double)? {
+    guard let placement = page.placements.first(where: { page.slots[$0.index].id == drag.id }) else { return nil }
     let frame = cells.frame(placement)
     let origin = CGPoint(x: frame.minX + drag.translation.width, y: frame.minY + drag.translation.height)
     let next = cells.frame(column: 1, row: 1).origin   // one cell and gap each way
     guard next.x > 0, next.y > 0 else { return nil }
-    let to = EdgeCore.GridLayout.index(moving: from, of: sizes, toColumn: origin.x / next.x, row: origin.y / next.y)
-    return (from, to, origin)
+    return (placement.index, origin, origin.x / next.x, origin.y / next.y)
   }
 
   /// Measured in the preview, which stays put while the tile moves. The dashboard changes on the drop,
@@ -154,8 +150,8 @@ struct LayoutEditor: View {
     DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.previewSpace))
       .updating($drag) { value, drag, _ in drag = TileDrag(id: id, translation: value.translation) }
       .onEnded { value in
-        guard let page, let target = Self.dropIndex(page.slots, drag: TileDrag(id: id, translation: value.translation), cells: cells) else { return }
-        store.settings.reorderWidget(id, to: target.to)
+        guard let page, let target = Self.dropTarget(page, drag: TileDrag(id: id, translation: value.translation), cells: cells) else { return }
+        store.settings.moveWidget(id, toColumn: target.column, row: target.row)
       }
   }
 
@@ -192,8 +188,12 @@ struct LayoutEditor: View {
       Text(slot.kind.title).font(.headline)
       sizeStepper(tr("너비 \(slot.size.columns)", "Width \(slot.size.columns)"), slot) { WidgetSize(columns: slot.size.columns + $0, rows: slot.size.rows) }
       sizeStepper(tr("높이 \(slot.size.rows)", "Height \(slot.size.rows)"), slot) { WidgetSize(columns: slot.size.columns, rows: slot.size.rows + $0) }
-      Button { shift(slot.id, by: -1) } label: { Image(systemName: "arrow.left") }.help(tr("앞으로", "Move earlier"))
-      Button { shift(slot.id, by: 1) } label: { Image(systemName: "arrow.right") }.help(tr("뒤로", "Move later"))
+      HStack(spacing: 4) {
+        stepButton("arrow.left", tr("왼쪽으로", "Move left"), slot, columns: -1)
+        stepButton("arrow.right", tr("오른쪽으로", "Move right"), slot, columns: 1)
+        stepButton("arrow.up", tr("위로", "Move up"), slot, rows: -1)
+        stepButton("arrow.down", tr("아래로", "Move down"), slot, rows: 1)
+      }
       if pages.count > 1 {
         Menu {
           ForEach(pages.indices, id: \.self) { i in
@@ -226,6 +226,12 @@ struct LayoutEditor: View {
     .fixedSize()
   }
 
+  private func stepButton(_ symbol: String, _ help: String, _ slot: WidgetSlot, columns: Int = 0, rows: Int = 0) -> some View {
+    Button { store.settings.stepWidget(slot.id, columns: columns, rows: rows) } label: { Image(systemName: symbol) }
+      .disabled(!store.settings.canStepWidget(slot.id, columns: columns, rows: rows))
+      .help(help)
+  }
+
   // MARK: Edits
 
   /// The kind's usual size, or the widest smaller one this page still has room for.
@@ -256,10 +262,6 @@ struct LayoutEditor: View {
   private func remove(_ id: UUID) {
     store.settings.removeWidget(id)
     selected = nil
-  }
-
-  private func shift(_ id: UUID, by delta: Int) {
-    store.settings.shiftWidget(id, by: delta)
   }
 
   private func moveToPage(_ id: UUID, _ target: Int) {

@@ -70,7 +70,7 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - Mac notifications on the Edge (optional): when a notification banner appears, the dashboard
   blurs and shows it large for about two seconds.
 - A grid of 8 columns by 2 rows per page, so up to sixteen 1×1 widgets; a widget can be up to
-  8 columns wide and 2 rows high. Several dashboard pages, widgets with their own pages, and a
+  8 columns wide and 2 rows high, and sit on any cells, with gaps wherever you like. Several dashboard pages, widgets with their own pages, and a
   layout editor in Settings.
 - 80 dashboard themes in eight families of ten (Essentials, Nature, Sky, Space, Technology,
   Futuristic, Materials and Abstract), 12 of them light. Each has its own background, widget and
@@ -141,13 +141,14 @@ display mode, applies color presets and opens Settings.
 - Swipe sideways on the dashboard to change pages. Widgets with dots at the bottom have their own
   pages; swipe on the widget or tap a dot.
 - Hold a dashboard widget for two seconds to turn it over to its settings: what it shows, its size,
-  order and page, or removing it. Small widgets grow to 2×2 meanwhile. Tap Done, or hold again, to turn
+  column, row and page, or removing it. Small widgets grow to 2×2 meanwhile. Tap Done, or hold again, to turn
   it back. Text is typed on the Mac's keyboard after touching the field. On the dashboard a shorter long
   press right-clicks when the finger lifts.
-- Settings → Dashboard → Widget layout: drag tiles to reorder them (the others make
-  room as you drag), click a tile to change its width and height, move it to another page or remove
+- Settings → Dashboard → Widget layout: drag a tile to any cell. The others stay where they are; only
+  tiles in the way move, as little as possible. Click a tile to change its width and height, move it a
+  cell at a time with the arrows, move it to another page or remove
   it. The settings below the layout are those of the tile you clicked, and change only that widget.
-  Removing a widget removes its settings. "Empty space" tiles can be used for gaps.
+  Removing a widget removes its settings and leaves its cells free.
   Sizes, widgets and pages without enough room are disabled.
 - Drag a page's tab above the layout to change the order of the pages. The Edge keeps showing the page
   it is on.

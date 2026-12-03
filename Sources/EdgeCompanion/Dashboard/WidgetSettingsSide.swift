@@ -142,14 +142,17 @@ private struct PlacementSettings: View {
   var body: some View {
     let pages = store.settings.pages
     if let pageIndex = pages.firstIndex(where: { $0.slots.contains { $0.id == slot.id } }),
-       let index = pages[pageIndex].slots.firstIndex(where: { $0.id == slot.id }) {
+       let place = pages[pageIndex].placements.first(where: { pages[pageIndex].slots[$0.index].id == slot.id }) {
       let page = pages[pageIndex]
       TouchGroup(title: tr("크기와 위치", "Size and place")) {
         sizeStepper(tr("너비", "Width"), slot.size.columns, page) { WidgetSize(columns: slot.size.columns + $0, rows: slot.size.rows) }
         sizeStepper(tr("높이", "Height"), slot.size.rows, page) { WidgetSize(columns: slot.size.columns, rows: slot.size.rows + $0) }
-        TouchStepper(title: tr("순서", "Order"), value: "\(index + 1) / \(page.slots.count)", symbols: ("arrow.left", "arrow.right"),
-                     less: index > 0 ? { store.settings.shiftWidget(slot.id, by: -1) } : nil,
-                     more: index < page.slots.count - 1 ? { store.settings.shiftWidget(slot.id, by: 1) } : nil)
+        TouchStepper(title: tr("열", "Column"), value: "\(place.column + 1)", symbols: ("arrow.left", "arrow.right"),
+                     less: step(columns: -1), more: step(columns: 1))
+        if place.rows < EdgeCore.GridLayout.rows {
+          TouchStepper(title: tr("행", "Row"), value: "\(place.row + 1)", symbols: ("arrow.up", "arrow.down"),
+                       less: step(rows: -1), more: step(rows: 1))
+        }
         if pages.count > 1 {
           TouchChoice(title: tr("페이지", "Page"), options: pages.indices.map { ("\($0 + 1)", $0) }, selection: pageIndex,
                       isEnabled: { $0 == pageIndex || pages[$0].hasRoom(for: slot.size) }) { store.settings.moveWidget(slot.id, toPage: $0) }
@@ -158,6 +161,11 @@ private struct PlacementSettings: View {
                     symbol: "trash", tint: Theme.critical, action: remove)
       }
     }
+  }
+
+  private func step(columns: Int = 0, rows: Int = 0) -> (() -> Void)? {
+    guard store.settings.canStepWidget(slot.id, columns: columns, rows: rows) else { return nil }
+    return { store.settings.stepWidget(slot.id, columns: columns, rows: rows) }
   }
 
   private func sizeStepper(_ title: String, _ value: Int, _ page: DashboardPage, size: (Int) -> WidgetSize) -> some View {

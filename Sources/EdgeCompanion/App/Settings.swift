@@ -150,6 +150,8 @@ struct WidgetSlot: Codable, Equatable, Identifiable {
   var id = UUID()
   var kind: WidgetKind
   var size: WidgetSize = .small
+  /// Where the user put the widget; nil until something on its page is changed, see `DashboardPage.placements`.
+  var spot: GridSpot?
   var options = WidgetOptions()
   /// How opaque the user made this widget's card, 0 to 1; nil leaves it like the others.
   var cardOpacity: Double?
@@ -160,7 +162,7 @@ struct WidgetSlot: Codable, Equatable, Identifiable {
     self.size = size
   }
 
-  private enum CodingKeys: String, CodingKey { case id, kind, size, options, cardOpacity }
+  private enum CodingKeys: String, CodingKey { case id, kind, size, spot, options, cardOpacity }
 
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -171,6 +173,7 @@ struct WidgetSlot: Codable, Equatable, Identifiable {
     self.kind = kind
     id = (try? c.decodeIfPresent(UUID.self, forKey: .id)) ?? UUID()
     size = (try? c.decodeIfPresent(WidgetSize.self, forKey: .size)) ?? .small
+    spot = try? c.decodeIfPresent(GridSpot.self, forKey: .spot)
     options = (try? c.decodeIfPresent(WidgetOptions.self, forKey: .options)) ?? WidgetOptions()
     cardOpacity = (try? c.decodeIfPresent(Double.self, forKey: .cardOpacity)).map { min(max($0, 0), 1) }
   }
@@ -180,12 +183,13 @@ struct WidgetSlot: Codable, Equatable, Identifiable {
     try c.encode(id, forKey: .id)
     try c.encode(kind, forKey: .kind)
     try c.encode(size, forKey: .size)
+    try c.encodeIfPresent(spot, forKey: .spot)
     if kind.usesOptions { try c.encode(options, forKey: .options) }
     try c.encodeIfPresent(cardOpacity, forKey: .cardOpacity)
   }
 }
 
-/// A swipeable dashboard page; widgets pack into its 8 × 2 grid in order.
+/// A swipeable dashboard page; its widgets sit anywhere on an 8 × 2 grid.
 struct DashboardPage: Codable, Equatable, Identifiable {
   var id = UUID()
   var slots: [WidgetSlot]
@@ -195,7 +199,35 @@ struct DashboardPage: Codable, Equatable, Identifiable {
     self.slots = slots
   }
 
-  /// Whether the page still has room after adding a widget, or after giving one a new size.
+  /// Where the widgets are. Ones without a spot, as saved by earlier versions, follow one another in order.
+  var placements: [GridLayout.Placement] {
+    GridLayout.place(slots.map(\.size), at: slots.map(\.spot)) ?? []
+  }
+
+  /// Takes over a new arrangement of the page's widgets.
+  mutating func arrange(_ placements: [GridLayout.Placement]) {
+    for p in placements where slots.indices.contains(p.index) {
+      slots[p.index].size = p.size
+      slots[p.index].spot = p.spot
+    }
+  }
+
+  /// Puts a widget at the first free spot, or where it disturbs the others least.
+  mutating func add(_ slot: WidgetSlot) {
+    let placed = GridLayout.adding(slot.size, index: slots.count, to: placements)
+    slots.append(slot)
+    arrange(placed ?? [])
+  }
+
+  /// Takes a widget off; the others stay where they are.
+  mutating func remove(at index: Int) -> WidgetSlot {
+    arrange(placements)
+    var slot = slots.remove(at: index)
+    slot.spot = nil
+    return slot
+  }
+
+  /// Whether the page has room for another widget, or for a new size of one, if need be by moving others.
   func hasRoom(for size: WidgetSize, replacing id: UUID? = nil) -> Bool {
     GridLayout.pack(slots.filter { $0.id != id }.map(\.size) + [size]) != nil
   }
@@ -451,7 +483,7 @@ extension AppSettings {
     if kind == .terminal {
       slot.options.terminalSession = TmuxSessionName.unused(by: pages.flatMap(\.slots).filter { $0.kind == .terminal }.map(\.options.terminalSession))
     }
-    pages[page].slots.append(slot)
+    pages[page].add(slot)
     return slot.id
   }
 
@@ -468,19 +500,32 @@ extension AppSettings {
   }
 
   mutating func resizeWidget(_ id: UUID, to size: WidgetSize) {
-    guard let at = location(of: id) else { return }
-    pages[at.page].slots[at.slot].size = size
+    guard let at = location(of: id), let placed = GridLayout.resizing(at.slot, of: pages[at.page].placements, to: size) else { return }
+    pages[at.page].arrange(placed)
   }
 
   mutating func removeWidget(_ id: UUID) {
     guard let at = location(of: id) else { return }
-    pages[at.page].slots.remove(at: at.slot)
+    _ = pages[at.page].remove(at: at.slot)
   }
 
-  /// Moves the widget to another place in its page's order.
-  mutating func reorderWidget(_ id: UUID, to index: Int) {
-    guard let at = location(of: id), pages[at.page].slots.indices.contains(index), index != at.slot else { return }
-    pages[at.page].slots.insert(pages[at.page].slots.remove(at: at.slot), at: index)
+  /// Moves the widget as close as possible to a place on its page, see `GridLayout.moving`.
+  mutating func moveWidget(_ id: UUID, toColumn column: Double, row: Double) {
+    guard let at = location(of: id) else { return }
+    pages[at.page].arrange(GridLayout.moving(at.slot, of: pages[at.page].placements, toColumn: column, row: row))
+  }
+
+  /// The page after moving the widget one step in a direction; nil when it can't go further.
+  private func stepped(_ id: UUID, columns: Int, rows: Int) -> (page: Int, placements: [GridLayout.Placement])? {
+    guard let at = location(of: id) else { return nil }
+    return GridLayout.stepping(at.slot, of: pages[at.page].placements, columns: columns, rows: rows).map { (at.page, $0) }
+  }
+
+  func canStepWidget(_ id: UUID, columns: Int, rows: Int) -> Bool { stepped(id, columns: columns, rows: rows) != nil }
+
+  mutating func stepWidget(_ id: UUID, columns: Int, rows: Int) {
+    guard let step = stepped(id, columns: columns, rows: rows) else { return }
+    pages[step.page].arrange(step.placements)
   }
 
   /// Moves the page to another place in the order.
@@ -489,20 +534,12 @@ extension AppSettings {
     pages.insert(pages.remove(at: from), at: index)
   }
 
-  /// Swaps the widget with its neighbour in the page's order.
-  mutating func shiftWidget(_ id: UUID, by delta: Int) {
-    guard let at = location(of: id) else { return }
-    let target = min(max(at.slot + delta, 0), pages[at.page].slots.count - 1)
-    pages[at.page].slots.swapAt(at.slot, target)
-  }
-
   /// False, changing nothing, when the other page has no room.
   @discardableResult
   mutating func moveWidget(_ id: UUID, toPage target: Int) -> Bool {
     guard let at = location(of: id), pages.indices.contains(target), target != at.page,
           pages[target].hasRoom(for: pages[at.page].slots[at.slot].size) else { return false }
-    let slot = pages[at.page].slots.remove(at: at.slot)
-    pages[target].slots.append(slot)
+    pages[target].add(pages[at.page].remove(at: at.slot))
     return true
   }
 }
