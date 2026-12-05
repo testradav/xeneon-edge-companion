@@ -194,14 +194,15 @@ display mode, applies color presets and opens Settings.
   Client ID and Client Secret, and approves the prompt in Discord. Once linked, the second widget
   page shows and changes Discord’s microphone and output devices.
 - SmartThings widget: click its tile in the widget layout and connect. With your own SmartThings
-  API app (recommended; the link renews itself): install the SmartThings CLI
-  (`brew install smartthingscommunity/smartthings/smartthings`), run `smartthings apps:create`, pick
-  OAuth-In App, the scopes `r:devices:*`, `x:devices:*`, `r:locations:*`, `r:scenes:*` and
+  API app (the link renews itself; since November 2026 making one needs a paid SmartThings
+  Developer Plan on the account, chosen on the Developer Workspace's plans page): install the
+  SmartThings CLI (`brew install smartthingscommunity/smartthings/smartthings`), run
+  `smartthings smartapps:create` to make an API Access app, and pick the scopes `r:devices:*`, `x:devices:*`, `r:locations:*`, `r:scenes:*` and
   `x:scenes:*`, and the redirect URI `https://httpbin.org/get` (or any https address you control).
   Paste the Client ID and Client Secret it prints and click Connect SmartThings, allow access in the
   browser, then paste the address the browser lands on back into Settings. A personal access token
   from account.smartthings.com/tokens works too, but tokens made since December 30, 2024 expire
-  after 24 hours. Below the account, pick the widget's location, whether it shows scenes, and which
+  after 24 hours, and SmartThings means them for testing. Below the account, pick the widget's location, whether it shows scenes, and which
   devices it shows; the same settings are on the widget's back.
 - Monitors: the settings on a widget's back, or below its tile in the widget layout, have a warning and a critical limit
   for each reading, how long it has to stay past the limit, the sound and the banner. Coloured marks
@@ -330,9 +331,9 @@ MonitorControl.
   a one-shot listener on 127.0.0.1:47823, tokens are kept in the login keychain, and playback
   state is polled every 30 s only while a Spotify widget is on screen.
 - The SmartThings widget talks only to SmartThings' cloud API (api.smartthings.com), once you
-  connect it: the devices with their state every 15 seconds, rooms and locations every 30 minutes
-  and scenes every 10, only while the widget is on screen and the Edge is awake, plus the commands
-  you tap. The Client Secret and tokens are kept in the login keychain. Signing in with an app opens
+  connect it: the devices with their state once a minute, scenes every 30 minutes and rooms and
+  locations every hour, only while the widget is on screen and the Edge is awake, plus the commands
+  you tap. Left on screen all month, that is under half of the Developer Plan's 100,000 calls. The Client Secret and tokens are kept in the login keychain. Signing in with an app opens
   SmartThings' consent page in your browser, which then goes to the redirect address you registered
   (by default httpbin.org, which only shows that address back).
 - The stocks widget sends the symbols you set to Yahoo Finance's public chart endpoint, without an

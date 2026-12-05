@@ -175,13 +175,15 @@ macOS는 개인정보 권한을 코드 서명에 연결합니다. 로컬 인증�
   만들고 OAuth2 Redirects에 `http://localhost`를 추가한 다음, Client ID와 Client Secret을 붙여 넣고
   Discord 앱에서 승인해야 합니다. 연결 후 위젯의 두 번째 페이지에서 마이크와 사운드 출력 장치를
   확인하고 변경할 수 있습니다.
-- SmartThings 위젯: 위젯 배치에서 타일을 누르고 연결합니다. 내 SmartThings API 앱으로 연결하면(권장, 연결이
-  저절로 갱신됩니다) SmartThings CLI를 설치하고(`brew install smartthingscommunity/smartthings/smartthings`)
-  `smartthings apps:create`를 실행해 OAuth-In App을 고릅니다. 권한은 `r:devices:*`, `x:devices:*`,
+- SmartThings 위젯: 위젯 배치에서 타일을 누르고 연결합니다. 내 SmartThings API 앱으로 연결하면 연결이 저절로
+  갱신됩니다. 2026년 11월부터 앱을 만들려면 계정에 유료 SmartThings Developer Plan이 있어야 하며, Developer
+  Workspace의 요금제 페이지에서 고릅니다. SmartThings CLI를 설치하고(`brew install smartthingscommunity/smartthings/smartthings`)
+  `smartthings smartapps:create`를 실행해 API Access 앱을 만듭니다. 권한은 `r:devices:*`, `x:devices:*`,
   `r:locations:*`, `r:scenes:*`, `x:scenes:*`를, 리디렉션 URI는 `https://httpbin.org/get`(또는 직접 관리하는
   https 주소)을 넣습니다. 출력된 Client ID와 Client Secret을 붙여 넣고 SmartThings 연결을 누른 뒤, 브라우저에서
   허용하고 도착한 페이지의 주소를 설정에 붙여 넣습니다. account.smartthings.com/tokens에서 만든 개인 액세스
-  토큰도 쓸 수 있지만, 2024년 12월 30일 이후에 만든 토큰은 24시간 뒤 만료됩니다. 계정 아래에서 위젯의 위치,
+  토큰도 쓸 수 있지만, 2024년 12월 30일 이후에 만든 토큰은 24시간 뒤 만료되고 SmartThings는 테스트용으로
+  안내합니다. 계정 아래에서 위젯의 위치,
   장면 표시, 보여 줄 기기를 고르며, 같은 설정이 위젯 뒷면에도 있습니다.
 - 모니터: 위젯 뒷면의 설정이나 위젯 배치의 타일 아래에서 값마다 주의·위험 한도를 정하고, 한도를 넘은 채로 있어야
   하는 시간, 소리, 배너를 고릅니다. 게이지의 색 표시와 그래프의 점선이 한도입니다. 깜빡이는 위젯을 누르면
@@ -293,8 +295,8 @@ Edge가 잠자는 동안에는 멈춥니다. 배터리를 쓰는 것만으로는
 - 캘린더 일정은 캘린더 위젯이 화면에 있을 때만 Apple의 EventKit으로 읽습니다. 이 Mac 밖으로 나가지 않고,
   일정을 바꾸지 않습니다.
 - SmartThings 위젯은 연결한 뒤에만 SmartThings 클라우드 API(api.smartthings.com)와 통신합니다. 위젯이 화면에
-  있고 Edge가 켜져 있을 때만 기기와 상태를 15초마다, 방과 위치를 30분마다, 장면을 10분마다 읽고, 누른 명령을
-  보냅니다. Client Secret과 토큰은 로그인 키체인에 저장합니다. 앱으로 로그인하면 브라우저에서 SmartThings의
+  있고 Edge가 켜져 있을 때만 기기와 상태를 1분마다, 장면을 30분마다, 방과 위치를 1시간마다 읽고, 누른 명령을
+  보냅니다. 한 달 내내 화면에 두어도 Developer Plan의 월 10만 호출의 절반이 안 됩니다. Client Secret과 토큰은 로그인 키체인에 저장합니다. 앱으로 로그인하면 브라우저에서 SmartThings의
   동의 페이지가 열리고, 이어서 등록한 리디렉션 주소로 이동합니다(기본값 httpbin.org는 그 주소를 그대로 보여
   주기만 합니다).
 - 주식 위젯은 설정한 종목 코드만 Yahoo Finance의 공개 차트 주소로 보냅니다. 위젯이 화면에 있을 때만 장중에는

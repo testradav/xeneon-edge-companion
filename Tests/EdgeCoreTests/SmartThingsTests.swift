@@ -250,6 +250,25 @@ import Testing
   }
 }
 
+@Suite struct SmartThingsPaceTests {
+  @Test func staysWellInsideTheMonthlyQuota() {
+    #expect(SmartThingsPace.monthlyCalls(locations: 1) < 50_000)
+    #expect(SmartThingsPace.monthlyCalls(locations: 3) < 50_000)
+  }
+
+  @Test func slowReadsWaitLonger() {
+    #expect(SmartThingsPace.devices(after: 0) == 60)
+    #expect(SmartThingsPace.devices(after: 1) == 60)
+    #expect(SmartThingsPace.devices(after: 30) == 30 * 60)
+  }
+
+  @Test func backoffDoublesUpToFifteenMinutes() {
+    #expect(SmartThingsPace.backoff(failures: 1) == 120)
+    #expect(SmartThingsPace.backoff(failures: 2) == 240)
+    #expect(SmartThingsPace.backoff(failures: 9) == 15 * 60)
+  }
+}
+
 @Suite struct SmartThingsAuthTests {
   @Test func authorizeURL() throws {
     let url = SmartThingsOAuth.authorizeURL(clientID: "cid", redirectURI: "https://httpbin.org/get", state: "st")

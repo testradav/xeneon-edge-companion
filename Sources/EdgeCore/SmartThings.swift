@@ -520,6 +520,33 @@ public struct SmartThingsOverride: Equatable, Sendable {
 
 // MARK: - Sign-in
 
+/// How often the widget reads, so one left on screen all month stays well inside the Developer
+/// Plan's 100,000 API calls a month and leaves room for the account's other apps.
+public enum SmartThingsPace {
+  /// Device reads average one call a minute, whatever a read takes: about 43,200 a month.
+  public static let secondsPerCall: TimeInterval = 60
+  public static let scenes: TimeInterval = 30 * 60
+  /// Locations and their rooms.
+  public static let places: TimeInterval = 60 * 60
+  /// Failures wait twice as long each time, up to this.
+  public static let longestBackoff: TimeInterval = 15 * 60
+
+  /// The wait before the next device read, after one that made `calls` requests.
+  public static func devices(after calls: Int) -> TimeInterval {
+    secondsPerCall * Double(max(calls, 1))
+  }
+
+  public static func backoff(failures: Int) -> TimeInterval {
+    min(secondsPerCall * pow(2, Double(min(max(failures, 1), 10))), longestBackoff)
+  }
+
+  /// Reads in a 30-day month with a widget always on screen, before any taps.
+  public static func monthlyCalls(locations: Int) -> Int {
+    let month: TimeInterval = 30 * 24 * 3600
+    return Int(month / secondsPerCall) + Int(month / scenes) + Int(month / places) * (1 + max(locations, 1))
+  }
+}
+
 /// OAuth 2.0 authorization code flow for a SmartThings API (OAuth-In) app the user makes with the
 /// SmartThings CLI. SmartThings wants an https redirect, so the code comes back by pasting the
 /// address the browser lands on.

@@ -21,13 +21,14 @@ struct SmartThingsSection: View {
   @State private var showDevices = false
 
   static let cliInstall = "brew install smartthingscommunity/smartthings/smartthings"
-  static let cliCreate = "smartthings apps:create"
+  static let cliCreate = "smartthings smartapps:create"
+  static let plansPage = URL(string: "https://developer.smartthings.com/console/service-integrations/manage-plans")!
   static let tokensPage = URL(string: "https://account.smartthings.com/tokens")!
 
   var body: some View {
     Section("SmartThings") {
-      Text(tr("집의 SmartThings 기기를 타일로 보여 줘요. 눌러서 조명과 플러그를 켜고 끄고, 도어락을 잠그고, 밝기와 온도를 바꾸고, 장면을 실행해요. 기기 상태는 위젯이 화면에 있을 때만 15초마다 SmartThings 클라우드에서 읽어요.",
-              "Shows the house's SmartThings devices as tiles: tap to switch lights and plugs, lock doors, set brightness and temperature, and run scenes. Device states are read from the SmartThings cloud every 15 seconds, only while the widget is on screen."))
+      Text(tr("집의 SmartThings 기기를 타일로 보여 줘요. 눌러서 조명과 플러그를 켜고 끄고, 도어락을 잠그고, 밝기와 온도를 바꾸고, 장면을 실행해요. 기기 상태는 위젯이 화면에 있을 때만 1분마다 SmartThings 클라우드에서 읽어요.",
+              "Shows the house's SmartThings devices as tiles: tap to switch lights and plugs, lock doors, set brightness and temperature, and run scenes. Device states are read from the SmartThings cloud once a minute, only while the widget is on screen."))
         .font(.caption).foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
       LabeledContent(tr("상태", "Status")) { Text(status).foregroundStyle(statusColor).multilineTextAlignment(.trailing) }
@@ -44,7 +45,7 @@ struct SmartThingsSection: View {
         EmptyView()
       case .off, .failed:
         Picker(tr("연결 방법", "Sign in with"), selection: $method) {
-          Text(tr("내 SmartThings API 앱 (권장)", "Your SmartThings API app (recommended)")).tag(Method.app)
+          Text(tr("내 SmartThings API 앱 (Developer Plan 필요)", "Your SmartThings API app (needs a Developer Plan)")).tag(Method.app)
           Text(tr("개인 액세스 토큰", "Personal access token")).tag(Method.token)
         }
         if method == .app { appFields } else { tokenFields }
@@ -86,18 +87,21 @@ struct SmartThingsSection: View {
     }
     DisclosureGroup(tr("앱 만드는 방법", "How to make the app"), isExpanded: $showSteps) {
       VStack(alignment: .leading, spacing: 10) {
-        step(1, tr("SmartThings CLI를 설치해요.", "Install the SmartThings CLI."))
+        step(1, tr("2026년 11월부터 API 앱을 만들려면 SmartThings 계정에 유료 Developer Plan이 있어야 해요. 요금제 페이지에서 먼저 골라요. 한 달에 API 호출 10만 번까지이고, 이 위젯은 계속 켜 둬도 그 절반이 안 돼요.",
+                   "Since November 2026, making an API app needs a paid Developer Plan on the SmartThings account. Choose one on the plans page first. It allows 100,000 API calls a month; this widget uses under half of that even if left on screen."))
+        Button(tr("요금제 페이지 열기", "Open the plans page")) { NSWorkspace.shared.open(Self.plansPage) }
+        step(2, tr("SmartThings CLI를 설치해요.", "Install the SmartThings CLI."))
         command(Self.cliInstall)
-        step(2, tr("아래 명령을 실행하고 OAuth-In App을 골라요. 이름과 설명은 아무거나 괜찮아요. 처음 실행하면 브라우저에서 SmartThings 로그인을 해요.",
-                   "Run the command below and pick OAuth-In App. Any name and description work. The first run signs you in to SmartThings in the browser."))
+        step(3, tr("아래 명령을 실행해 API Access 앱을 만들어요. 이름과 설명은 아무거나 괜찮고, URL 칸은 비워 둬요. 처음 실행하면 브라우저에서 SmartThings 로그인을 해요.",
+                   "Run the command below to make an API Access app. Any name and description work; leave the URL fields empty. The first run signs you in to SmartThings in the browser."))
         command(Self.cliCreate)
-        step(3, tr("권한(scope)은 다음을 모두 골라요: \(SmartThingsOAuth.scopes.joined(separator: ", "))",
+        step(4, tr("권한(scope)은 다음을 모두 골라요: \(SmartThingsOAuth.scopes.joined(separator: ", "))",
                    "For scopes, pick all of: \(SmartThingsOAuth.scopes.joined(separator: ", "))"))
-        step(4, tr("Redirect URI에는 위의 리디렉션 URI를 그대로 넣어요 (기본값 \(SmartThingsOAuth.defaultRedirectURI)).",
+        step(5, tr("Redirect URI에는 위의 리디렉션 URI를 그대로 넣어요 (기본값 \(SmartThingsOAuth.defaultRedirectURI)).",
                    "For the redirect URI, enter the one above exactly (by default \(SmartThingsOAuth.defaultRedirectURI))."))
-        step(5, tr("마지막에 나오는 OAuth Client Id와 Client Secret을 위에 붙여 넣어요. Secret은 이때 한 번만 보여요.",
+        step(6, tr("마지막에 나오는 OAuth Client Id와 Client Secret을 위에 붙여 넣어요. Secret은 이때 한 번만 보여요.",
                    "Paste the OAuth Client Id and Client Secret it prints at the end into the fields above. The secret is shown only this once."))
-        step(6, tr("SmartThings 연결을 누르고 브라우저에서 위치를 골라 허용한 뒤, 도착한 페이지의 주소를 복사해 여기에 붙여 넣어요.",
+        step(7, tr("SmartThings 연결을 누르고 브라우저에서 위치를 골라 허용한 뒤, 도착한 페이지의 주소를 복사해 여기에 붙여 넣어요.",
                    "Click Connect SmartThings, pick your location and allow access in the browser, then copy the address of the page it lands on and paste it here."))
         Text(tr("httpbin.org는 받은 주소를 그대로 보여 주기만 해요. 주소 안의 코드는 한 번만 쓸 수 있고 Client Secret 없이는 쓸모가 없어요. 직접 관리하는 다른 https 주소를 써도 돼요.",
                 "httpbin.org only shows the address back. The code in it works once and is useless without the Client Secret. Any other https address you control works too."))
@@ -150,8 +154,8 @@ struct SmartThingsSection: View {
       }
       .disabled(personalToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
-    Text(tr("토큰을 만들 때 기기(목록, 보기, 제어), 위치(보기), 장면(보기, 실행) 권한을 골라요. 2024년 12월 30일 이후에 만든 토큰은 24시간 뒤 만료돼서, 계속 쓰려면 매일 새로 붙여 넣거나 앱으로 연결해야 해요.",
-            "When making the token, tick Devices (list, see, control), Locations (see) and Scenes (see, control). Tokens made since December 30, 2024 expire after 24 hours, so you'd paste a new one daily; connect with an app for a lasting link."))
+    Text(tr("토큰을 만들 때 기기(목록, 보기, 제어), 위치(보기), 장면(보기, 실행) 권한을 골라요. 2024년 12월 30일 이후에 만든 토큰은 24시간 뒤 만료돼서 매일 새로 붙여 넣어야 해요. SmartThings는 토큰을 테스트용으로 안내하니, 계속 쓰려면 앱으로 연결해요.",
+            "When making the token, tick Devices (list, see, control), Locations (see) and Scenes (see, control). Tokens made since December 30, 2024 expire after 24 hours, so you'd paste a new one daily. SmartThings means tokens for testing; connect with an app for a lasting link."))
       .font(.caption).foregroundStyle(.secondary)
       .fixedSize(horizontal: false, vertical: true)
   }

@@ -7,10 +7,11 @@ import Foundation
 /// it sends. Signs in either with the user's own SmartThings API app (OAuth, tokens refresh
 /// themselves) or with a personal access token (quick, but new ones last 24 hours).
 ///
-/// Reads are sparse: the whole house in one request (`includeStatus`) every 15 seconds while a
-/// widget is on screen and the Edge is awake, rooms and locations every 30 minutes, scenes every
-/// 10. Failures back off up to 5 minutes, and a 429 waits as long as SmartThings asks. Tokens and
-/// the client secret live in the login keychain and are never logged.
+/// Reads are sparse (see `SmartThingsPace`): the whole house in one request (`includeStatus`)
+/// once a minute while a widget is on screen and the Edge is awake, scenes every 30 minutes, rooms
+/// and locations every hour, so a widget on screen all month uses under half of the Developer
+/// Plan's 100,000 calls. Failures back off up to 15 minutes, and a 429 waits as long as
+/// SmartThings asks. Tokens and the client secret live in the login keychain and are never logged.
 @MainActor
 final class SmartThingsService: ObservableObject {
   static let shared = SmartThingsService()
@@ -77,10 +78,6 @@ final class SmartThingsService: ObservableObject {
   private var roomsRead = Date.distantPast
   private var failures = 0
   private var subscriptions = Set<AnyCancellable>()
-
-  private static let deviceInterval: TimeInterval = 15
-  private static let roomInterval: TimeInterval = 30 * 60
-  private static let sceneInterval: TimeInterval = 10 * 60
 
   private let session: URLSession = {
     let config = URLSessionConfiguration.ephemeral
@@ -154,11 +151,11 @@ final class SmartThingsService: ObservableObject {
     guard isConnected else { return }
     let now = Date()
     if now >= nextRooms {
-      nextRooms = now.addingTimeInterval(Self.roomInterval)
+      nextRooms = now.addingTimeInterval(SmartThingsPace.places)
       Task { await loadPlaces() }
     }
     if now >= nextScenes {
-      nextScenes = now.addingTimeInterval(Self.sceneInterval)
+      nextScenes = now.addingTimeInterval(SmartThingsPace.scenes)
       Task { await loadScenes() }
     }
     if now >= nextDevices, !loadingDevices {
@@ -173,9 +170,9 @@ final class SmartThingsService: ObservableObject {
     defer { loadingDevices = false }
     var all: [SmartThingsDevice] = []
     var next: URL? = SmartThingsParser.devicesURL
-    var pages = 0
-    while let url = next, pages < 20 {
-      pages += 1
+    var calls = 0
+    while let url = next, calls < 20 {
+      calls += 1
       switch await request("GET", url, quiet: loaded) {
       case let .success(data):
         guard let data, let page = SmartThingsParser.devices(data) else {
@@ -190,16 +187,15 @@ final class SmartThingsService: ObservableObject {
       }
     }
     // A list without status (an older API) is read device by device, at a slower pace.
-    var slow = false
     for i in all.indices where !all[i].hasStatus && all[i].isShowable {
-      slow = true
+      calls += 1
       guard let url = SmartThingsParser.statusURL(device: all[i].id),
             case let .success(data?) = await request("GET", url, quiet: true),
             let status = SmartThingsParser.status(data) else { continue }
       all[i].status = status
     }
     failures = 0
-    nextDevices = Date().addingTimeInterval(slow ? Self.deviceInterval * 4 : Self.deviceInterval)
+    nextDevices = Date().addingTimeInterval(SmartThingsPace.devices(after: calls))
     raw = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     order = all.map(\.id)
     publishDevices()
@@ -214,8 +210,7 @@ final class SmartThingsService: ObservableObject {
 
   private func failed() {
     failures += 1
-    let delay = min(Self.deviceInterval * pow(2, Double(min(failures, 5))), 300)
-    nextDevices = max(nextDevices, Date().addingTimeInterval(delay))
+    nextDevices = max(nextDevices, Date().addingTimeInterval(SmartThingsPace.backoff(failures: failures)))
   }
 
   private func loadPlaces() async {
@@ -611,7 +606,7 @@ extension SmartThingsAPIError {
     switch self {
     case .notConnected: return tr("SmartThings가 연결되어 있지 않아요", "SmartThings isn't connected")
     case .unauthorized: return tr("SmartThings 로그인이 만료됐어요. 설정에서 다시 연결해 주세요.", "SmartThings sign-in expired. Connect again in Settings.")
-    case .forbidden: return tr("권한이 없어요. 토큰이나 앱의 권한을 확인해 주세요.", "Not allowed. Check the token's or app's scopes.")
+    case .forbidden: return tr("권한이 없어요. 토큰이나 앱의 권한과 SmartThings API 요금제를 확인해 주세요.", "Not allowed. Check the token's or app's scopes, and the account's SmartThings API plan.")
     case let .rateLimited(seconds): return tr("요청이 많아요. \(Int(seconds))초 뒤에 다시 시도해요.", "Too many requests. Trying again in \(Int(seconds)) s.")
     case .offline: return tr("SmartThings에 연결할 수 없어요", "Can't reach SmartThings")
     case let .server(status, message): return message.map { "SmartThings: \($0)" } ?? tr("SmartThings 오류 (\(status))", "SmartThings error (\(status))")
