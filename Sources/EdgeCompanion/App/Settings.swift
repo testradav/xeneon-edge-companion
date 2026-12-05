@@ -27,6 +27,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   case stocks
   /// Indoor temperature read through a user-selected Apple Home shortcut.
   case homeTemperature
+  /// The house's SmartThings devices to switch, lock and adjust, and its scenes.
+  case smartThings
   /// Upcoming events and a month from the Mac's Calendar accounts.
   case calendar
   /// A full-height terminal, at least two columns wide.
@@ -55,12 +57,16 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     switch self {
     case .clock, .weather, .stocks, .calendar, .web, .terminal, .launcher: return true
     case .monitor, .temperatures, .chipClocks, .energy, .memoryPressure, .storage, .networkQuality, .activity, .batteryDetail, .diagnostics: return true
+    case .smartThings: return true
     default: return false
     }
   }
 
   /// Smallest footprint the widget works at.
-  var minimumSize: WidgetSize { self == .terminal ? .large : .small }
+  var minimumSize: WidgetSize {
+    if self == .smartThings { return .wide }
+    return self == .terminal ? .large : .small
+  }
 
   /// Footprint when added from the layout editor; the Spotify player reads best side by side.
   var initialSize: WidgetSize {
@@ -70,6 +76,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case .spotify: return .wide
     case .calendar: return .wide
     case .monitor: return WidgetSize(columns: 4, rows: 2)
+    case .smartThings: return WidgetSize(columns: 8, rows: 2)
     case .temperatures, .chipClocks, .energy, .memoryPressure, .storage, .networkQuality, .activity, .batteryDetail, .diagnostics: return .wide
     default: return .small
     }
@@ -114,6 +121,10 @@ struct WidgetOptions: Codable, Equatable {
   /// What the network quality widget pings; nothing until the user picks something.
   var pingTarget = PingTarget.off
   var activitySort = ActivitySort.cpu
+  /// The SmartThings location a widget shows ("" for all), the devices it leaves out, and whether it lists scenes.
+  var smartThingsLocation = ""
+  var smartThingsHidden: [String] = []
+  var smartThingsScenes = true
 
   private static let defaultLauncherItems = [
     LauncherItem(title: "Finder", target: "com.apple.finder"),
@@ -145,6 +156,9 @@ struct WidgetOptions: Codable, Equatable {
     alarms = v(.alarms, alarms)
     pingTarget = v(.pingTarget, pingTarget)
     activitySort = v(.activitySort, activitySort)
+    smartThingsLocation = v(.smartThingsLocation, smartThingsLocation)
+    smartThingsHidden = v(.smartThingsHidden, smartThingsHidden)
+    smartThingsScenes = v(.smartThingsScenes, smartThingsScenes)
   }
 }
 
@@ -350,6 +364,10 @@ struct AppSettings: Codable, Equatable {
   var discordClientID = ""
   /// The user's own Spotify app for the optional Web API link (PKCE, no secret); tokens are in the keychain.
   var spotifyClientID = ""
+  /// The user's own SmartThings API app (OAuth-In) and the address it sends the browser back to; its
+  /// secret and tokens are in the keychain.
+  var smartThingsClientID = ""
+  var smartThingsRedirectURI = SmartThingsOAuth.defaultRedirectURI
   /// Show each Mac notification banner across the dashboard for a moment.
   var notificationsEnabled = false
   /// Media widget files by slot id (uuidString).
@@ -423,6 +441,8 @@ struct AppSettings: Codable, Equatable {
     homeTemperatureLabel = v(.homeTemperatureLabel, homeTemperatureLabel)
     discordClientID = v(.discordClientID, discordClientID)
     spotifyClientID = v(.spotifyClientID, spotifyClientID)
+    smartThingsClientID = v(.smartThingsClientID, smartThingsClientID)
+    smartThingsRedirectURI = v(.smartThingsRedirectURI, smartThingsRedirectURI)
     notificationsEnabled = v(.notificationsEnabled, notificationsEnabled)
     mediaItems = v(.mediaItems, mediaItems)
     photoAlbums = v(.photoAlbums, photoAlbums)
