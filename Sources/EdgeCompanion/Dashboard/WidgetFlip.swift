@@ -11,15 +11,17 @@ final class WidgetFlip: ObservableObject {
   /// The page on screen and the size of its grid, which sits `Theme.padding` inside the dashboard.
   private var page = DashboardPage(slots: [])
   private var gridSize: CGSize = .zero
+  private var orientation = EdgeCore.GridLayout.Orientation.landscape
 
   private static let turn = Animation.easeInOut(duration: 0.5)
 
   /// Room for the settings whatever the widget's own size: a single cell is too small for fingers.
   static func settingsPlacement(of p: EdgeCore.GridLayout.Placement) -> EdgeCore.GridLayout.Placement { p.grown(to: .large) }
 
-  func show(_ page: DashboardPage, gridSize: CGSize) {
+  func show(_ page: DashboardPage, gridSize: CGSize, orientation: EdgeCore.GridLayout.Orientation) {
     self.page = page
     self.gridSize = gridSize
+    self.orientation = orientation
     // Moved to another page, removed, or the page was turned.
     if let slotID, !page.slots.contains(where: { $0.id == slotID }) { close() }
   }
@@ -55,7 +57,8 @@ final class WidgetFlip: ObservableObject {
   }
 
   private func frame(_ p: EdgeCore.GridLayout.Placement) -> CGRect {
-    EdgeCore.GridLayout.Cells(in: gridSize, gap: Theme.gap).frame(p).offsetBy(dx: Theme.padding, dy: Theme.padding)
+    EdgeCore.GridLayout.Cells(in: gridSize, gap: Theme.gap, orientation: orientation).frame(p.oriented(orientation))
+      .offsetBy(dx: Theme.padding, dy: Theme.padding)
   }
 
   // MARK: Keyboard

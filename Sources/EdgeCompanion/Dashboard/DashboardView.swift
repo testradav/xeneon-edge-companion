@@ -28,6 +28,14 @@ struct DashboardView: View {
   @State private var hideDots: DispatchWorkItem?
 
   var body: some View {
+    // Turning the Edge upright reshapes the window, and with it every page and overlay.
+    GeometryReader { geo in
+      dashboard.environment(\.dashboardOrientation, EdgeCore.GridLayout.Orientation(geo.size))
+    }
+  }
+
+  @ViewBuilder
+  private var dashboard: some View {
     let s = store.settings
     let current = index(in: s.pages)
     GeometryReader { geo in
@@ -127,20 +135,43 @@ extension DashboardPage {
   }
 }
 
-/// One page: widgets on the 8 × 2 grid. Every cell gets an exact frame, so a value changing
-/// inside a widget never makes the rest of the page lay out again.
+private struct DashboardOrientationKey: EnvironmentKey {
+  static let defaultValue = EdgeCore.GridLayout.Orientation.landscape
+}
+
+extension EnvironmentValues {
+  /// Whether the Edge stands upright, going by the dashboard's shape.
+  var dashboardOrientation: EdgeCore.GridLayout.Orientation {
+    get { self[DashboardOrientationKey.self] }
+    set { self[DashboardOrientationKey.self] = newValue }
+  }
+}
+
+extension WidgetSlot {
+  /// The slot as its widget draws it: upright, with the shape it has on screen instead of the saved one.
+  fileprivate func shown(as size: WidgetSize) -> WidgetSlot {
+    var slot = self
+    slot.size = size
+    return slot
+  }
+}
+
+/// One page: widgets on the 8 × 2 grid, or 2 × 8 with the Edge upright. Every cell gets an exact
+/// frame, so a value changing inside a widget never makes the rest of the page lay out again.
 struct PageGrid: View {
   let page: DashboardPage
   @ObservedObject private var flip = WidgetFlip.shared
+  @Environment(\.dashboardOrientation) private var orientation
 
   var body: some View {
     GeometryReader { geo in
-      let cells = GridLayout.Cells(in: geo.size, gap: Theme.gap)
+      let cells = GridLayout.Cells(in: geo.size, gap: Theme.gap, orientation: orientation)
       let placements = page.placements
       ZStack(alignment: .topLeading) {
         // Identified by widget, so one that changes places keeps its state and never takes over
         // that of another widget of its kind.
-        ForEach(placements.map { (slot: page.slots[$0.index], placement: $0) }, id: \.slot.id) { slot, p in
+        ForEach(placements.map { (slot: page.slots[$0.index], placement: $0) }, id: \.slot.id) { slot, saved in
+          let p = saved.oriented(orientation)
           let frame = cells.frame(p)
           let turned = slot.id == flip.slotID
           if slot.kind != .spacer {
@@ -151,7 +182,7 @@ struct PageGrid: View {
               .offset(x: floor(frame.minX), y: floor(frame.minY))
               .zIndex(-1)
           }
-          WidgetHost(slot: slot)
+          WidgetHost(slot: slot.shown(as: p.size))
             .environment(\.cardOpacity, slot.cardOpacity ?? ThemeStore.shared.cardOpacity)
             .frame(width: floor(frame.width), height: floor(frame.height))
             .clipped()
@@ -165,19 +196,20 @@ struct PageGrid: View {
         }
         if let p = placements.first(where: { page.slots[$0.index].id == flip.slotID }) {
           let slot = page.slots[p.index]
-          let frame = cells.frame(WidgetFlip.settingsPlacement(of: p))
+          let frame = cells.frame(WidgetFlip.settingsPlacement(of: p).oriented(orientation))
           WidgetSettingsSide(slot: slot)
             .frame(width: floor(frame.width), height: floor(frame.height))
             .offset(x: floor(frame.minX), y: floor(frame.minY))
             .id(slot.id)
-            .transition(.settingsSide(widget: cells.frame(p), settings: frame))
+            .transition(.settingsSide(widget: cells.frame(p.oriented(orientation)), settings: frame))
             .zIndex(2)
         }
       }
       .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
-      .onAppear { flip.show(page, gridSize: geo.size) }
-      .onChange(of: page) { _, page in flip.show(page, gridSize: geo.size) }
-      .onChange(of: geo.size) { _, size in flip.show(page, gridSize: size) }
+      .onAppear { flip.show(page, gridSize: geo.size, orientation: orientation) }
+      .onChange(of: page) { _, page in flip.show(page, gridSize: geo.size, orientation: orientation) }
+      .onChange(of: geo.size) { _, size in flip.show(page, gridSize: size, orientation: orientation) }
+      .onChange(of: orientation) { _, orientation in flip.show(page, gridSize: geo.size, orientation: orientation) }
     }
   }
 }

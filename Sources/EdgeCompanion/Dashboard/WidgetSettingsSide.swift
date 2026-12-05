@@ -137,6 +137,7 @@ private struct BackgroundSettings: View {
 private struct PlacementSettings: View {
   let slot: WidgetSlot
   @ObservedObject private var store = SettingsStore.shared
+  @Environment(\.dashboardOrientation) private var orientation
   @State private var confirmingRemoval = false
 
   var body: some View {
@@ -144,14 +145,20 @@ private struct PlacementSettings: View {
     if let pageIndex = pages.firstIndex(where: { $0.slots.contains { $0.id == slot.id } }),
        let place = pages[pageIndex].placements.first(where: { pages[pageIndex].slots[$0.index].id == slot.id }) {
       let page = pages[pageIndex]
+      // Everything goes by the screen. Upright, its columns are the saved rows and its rows the saved columns.
+      let upright = orientation == .portrait
+      let shown = place.oriented(orientation)
       TouchGroup(title: tr("크기와 위치", "Size and place")) {
-        sizeStepper(tr("너비", "Width"), slot.size.columns, page) { WidgetSize(columns: slot.size.columns + $0, rows: slot.size.rows) }
-        sizeStepper(tr("높이", "Height"), slot.size.rows, page) { WidgetSize(columns: slot.size.columns, rows: slot.size.rows + $0) }
-        TouchStepper(title: tr("열", "Column"), value: "\(place.column + 1)", symbols: ("arrow.left", "arrow.right"),
-                     less: step(columns: -1), more: step(columns: 1))
-        if place.rows < EdgeCore.GridLayout.rows {
-          TouchStepper(title: tr("행", "Row"), value: "\(place.row + 1)", symbols: ("arrow.up", "arrow.down"),
-                       less: step(rows: -1), more: step(rows: 1))
+        sizeStepper(tr("너비", "Width"), shown.columns, page) { upright ? resized(rows: $0) : resized(columns: $0) }
+        sizeStepper(tr("높이", "Height"), shown.rows, page) { upright ? resized(columns: $0) : resized(rows: $0) }
+        // Along the short side there is room to move only when the widget doesn't span it.
+        if !upright || shown.columns < orientation.columns {
+          TouchStepper(title: tr("열", "Column"), value: "\(shown.column + 1)", symbols: ("arrow.left", "arrow.right"),
+                       less: upright ? step(rows: -1) : step(columns: -1), more: upright ? step(rows: 1) : step(columns: 1))
+        }
+        if upright || shown.rows < orientation.rows {
+          TouchStepper(title: tr("행", "Row"), value: "\(shown.row + 1)", symbols: ("arrow.up", "arrow.down"),
+                       less: upright ? step(columns: -1) : step(rows: -1), more: upright ? step(columns: 1) : step(rows: 1))
         }
         if pages.count > 1 {
           TouchChoice(title: tr("페이지", "Page"), options: pages.indices.map { ("\($0 + 1)", $0) }, selection: pageIndex,
@@ -161,6 +168,11 @@ private struct PlacementSettings: View {
                     symbol: "trash", tint: Theme.critical, action: remove)
       }
     }
+  }
+
+  /// The widget's saved size with more or fewer columns and rows.
+  private func resized(columns: Int = 0, rows: Int = 0) -> WidgetSize {
+    WidgetSize(columns: slot.size.columns + columns, rows: slot.size.rows + rows)
   }
 
   private func step(columns: Int = 0, rows: Int = 0) -> (() -> Void)? {

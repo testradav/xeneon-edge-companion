@@ -30,6 +30,8 @@ struct SpotifyOverlay: View {
 private struct SpotifySheet: View {
   let panel: SpotifyWebAPI.Panel
   @ObservedObject private var web = SpotifyWebAPI.shared
+  /// Upright, the Edge is too narrow for the tabs' names; they keep only their symbols.
+  @Environment(\.dashboardOrientation) private var orientation
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
@@ -52,11 +54,13 @@ private struct SpotifySheet: View {
 
   private var header: some View {
     HStack(spacing: 12) {
-      HStack(spacing: 8) {
-        Circle().fill(SpotifyStyle.green).frame(width: 12, height: 12)
-        Text("Spotify").font(Theme.text(20, weight: .bold)).foregroundStyle(Theme.textPrimary)
+      if orientation == .landscape {
+        HStack(spacing: 8) {
+          Circle().fill(SpotifyStyle.green).frame(width: 12, height: 12)
+          Text("Spotify").font(Theme.text(20, weight: .bold)).foregroundStyle(Theme.textPrimary)
+        }
+        .padding(.trailing, 18)
       }
-      .padding(.trailing, 18)
       ForEach(SpotifyLibrarySection.allCases) { section in
         tab(section.title, symbol: section.symbol, selected: panel == .library(section)) { web.panel = .library(section) }
       }
@@ -74,7 +78,9 @@ private struct SpotifySheet: View {
 
   private func tab(_ title: String, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
     Button(action: action) {
-      Label(title, systemImage: symbol)
+      Group {
+        if orientation == .landscape { Label(title, systemImage: symbol) } else { Image(systemName: symbol) }
+      }
         .font(Theme.text(17, weight: .semibold))
         .foregroundStyle(selected ? Color.black.opacity(0.9) : Theme.textPrimary)
         .padding(.horizontal, 22)
@@ -249,9 +255,13 @@ private struct Cover: View {
 
 private struct DevicesPane: View {
   @ObservedObject private var web = SpotifyWebAPI.shared
+  @Environment(\.dashboardOrientation) private var orientation
 
   var body: some View {
-    HStack(alignment: .top, spacing: 20) {
+    // Upright, the volume goes below the devices instead of beside them.
+    let upright = orientation == .portrait
+    let layout = upright ? AnyLayout(VStackLayout(spacing: 20)) : AnyLayout(HStackLayout(alignment: .top, spacing: 20))
+    layout {
       Group {
         if web.devices.isEmpty {
           VStack(spacing: 12) {
@@ -274,7 +284,7 @@ private struct DevicesPane: View {
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       if let active = web.devices.first(where: \.isActive), active.supportsVolume {
-        VolumePane(device: active).frame(width: 520)
+        VolumePane(device: active).frame(width: upright ? nil : 520, height: upright ? 300 : nil)
       }
     }
     .onAppear { web.refreshDevices() }
