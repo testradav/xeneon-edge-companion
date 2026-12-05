@@ -29,7 +29,8 @@ struct SmartThingsWidget: View {
     .overlay(alignment: .bottom) {
       if let problem = service.problem, service.isConnected {
         SmartThingsToast(problem: problem)
-          .padding(14)
+          .padding(.horizontal, 14)
+          .padding(.bottom, 4)
           .transition(.opacity.combined(with: .offset(y: 8)))
       }
     }
@@ -119,7 +120,7 @@ private struct SmartThingsBoardView: View {
         .layoutPriority(1)
       if width >= 900 {
         HStack(spacing: 8) {
-          SmartThingsCount(symbol: "lightbulb.fill", value: on, tint: Theme.memory)
+          SmartThingsCount(symbol: "power", value: on, tint: Theme.memory)
           if attention > 0 { SmartThingsCount(symbol: "exclamationmark.triangle.fill", value: attention, tint: Theme.warning) }
         }
       }
@@ -275,16 +276,20 @@ private struct SmartThingsBoardView: View {
   }
 
   private func page(_ items: [Item], range: Range<Int>, grid: SmartThingsGrid, tile: CGSize, showRoom: Bool) -> some View {
-    ZStack(alignment: .topLeading) {
+    // Every tile in a row keeps the room its tallest control needs, so the names line up.
+    let footers = Dictionary(grouping: range, by: { ($0 - range.lowerBound) / grid.columns })
+      .mapValues { row in row.map { Self.footer(items[$0]) }.max() ?? 0 }
+    return ZStack(alignment: .topLeading) {
       ForEach(range, id: \.self) { index in
         let slot = index - range.lowerBound
         let column = slot % grid.columns, row = slot / grid.columns
+        let footer = footers[row] ?? 0
         Group {
           switch items[index] {
           case let .device(device):
-            SmartThingsTile(device: device, roomName: showRoom ? roomName(device) : nil, service: service)
+            SmartThingsTile(device: device, roomName: showRoom ? roomName(device) : nil, footer: footer, service: service)
           case let .scene(scene):
-            SmartThingsSceneTile(scene: scene, service: service)
+            SmartThingsSceneTile(scene: scene, footer: footer, service: service)
           }
         }
         .frame(width: tile.width, height: tile.height)
@@ -293,11 +298,27 @@ private struct SmartThingsBoardView: View {
     }
   }
 
+  private static func footer(_ item: Item) -> CGFloat {
+    if case let .device(device) = item { return SmartThingsTile.control(device).height }
+    return 0
+  }
+
   private func roomName(_ device: SmartThingsDevice) -> String? {
     device.roomID.flatMap { r in service.rooms.first { $0.id == r }?.name }
   }
 
+  @ViewBuilder
   private func dotsView(pages: Int, current: Int) -> some View {
+    if pages > 12 {
+      Text("\(current + 1) / \(pages)")
+        .font(Theme.number(13))
+        .foregroundStyle(Theme.textSecondary)
+    } else {
+      dots(pages: pages, current: current)
+    }
+  }
+
+  private func dots(pages: Int, current: Int) -> some View {
     HStack(spacing: 6) {
       ForEach(0 ..< pages, id: \.self) { i in
         Capsule()
@@ -335,7 +356,28 @@ private struct SmartThingsBoardView: View {
 private struct SmartThingsTile: View {
   let device: SmartThingsDevice
   let roomName: String?
+  /// Room kept free at the bottom; at least what this tile's own control needs.
+  let footer: CGFloat
   @ObservedObject var service: SmartThingsService
+
+  /// The control drawn over the bottom of a tile.
+  enum Control {
+    case none, level, setpoint
+    var height: CGFloat {
+      switch self {
+      case .none: return 0
+      case .level: return 26
+      case .setpoint: return 40
+      }
+    }
+  }
+
+  static func control(_ device: SmartThingsDevice) -> Control {
+    guard !device.isOffline else { return .none }
+    if device.control == .power, device.level != nil { return .level }
+    if device.setpoint?.value != nil { return .setpoint }
+    return .none
+  }
   /// The action waiting for a second tap, and since when.
   @State private var confirming: SmartThingsAction?
 
@@ -355,16 +397,21 @@ private struct SmartThingsTile: View {
         }
         .buttonStyle(PressableStyle())
         .disabled(device.isOffline || device.tapAction == nil)
-        if !device.isOffline, device.control == .power, device.level != nil {
+        switch Self.control(device) {
+        case .level:
           SmartThingsLevelBar(level: device.level ?? 0, on: device.isOn == true, tint: style.tint) { level in
             service.perform(.level(level), on: device)
           }
           .padding(.horizontal, 14)
           .padding(.bottom, 8)
-        } else if !device.isOffline, let setpoint = device.setpoint, setpoint.value != nil {
-          setpointRow(setpoint)
-            .padding(.horizontal, 10)
-            .padding(.bottom, 10)
+        case .setpoint:
+          if let setpoint = device.setpoint {
+            setpointRow(setpoint)
+              .padding(.horizontal, 10)
+              .padding(.bottom, 10)
+          }
+        case .none:
+          EmptyView()
         }
       }
     }
@@ -404,7 +451,7 @@ private struct SmartThingsTile: View {
       Text(device.label)
         .font(Theme.text(18, weight: .semibold))
         .foregroundStyle(Theme.textPrimary)
-        .lineLimit(roomy ? 2 : 1)
+        .lineLimit(roomy && footer < 40 ? 2 : 1)
         .minimumScaleFactor(0.85)
       if let roomName, roomy {
         Text(roomName)
@@ -420,8 +467,7 @@ private struct SmartThingsTile: View {
         .minimumScaleFactor(0.8)
         .padding(.top, 3)
       // Room for the level bar or the setpoint buttons drawn over the bottom.
-      if device.control == .power, device.level != nil { Color.clear.frame(height: 26) }
-      else if device.setpoint?.value != nil { Color.clear.frame(height: 40) }
+      Color.clear.frame(height: max(footer, Self.control(device).height))
     }
   }
 
@@ -503,9 +549,11 @@ private struct SmartThingsLevelBar: View {
     GeometryReader { geo in
       ZStack(alignment: .leading) {
         Capsule().fill(Theme.track)
-        Capsule()
-          .fill(on || dragging != nil ? tint : Theme.textTertiary.opacity(0.6))
-          .frame(width: max(10, geo.size.width * CGFloat(shown) / 100))
+        if on || dragging != nil {
+          Capsule()
+            .fill(tint)
+            .frame(width: max(10, geo.size.width * CGFloat(shown) / 100))
+        }
       }
       .frame(height: 8)
       .frame(maxHeight: .infinity)
@@ -572,6 +620,7 @@ private struct SmartThingsSceneColumn: View {
 
 private struct SmartThingsSceneTile: View {
   let scene: SmartThingsScene
+  let footer: CGFloat
   @ObservedObject var service: SmartThingsService
 
   var body: some View {
@@ -589,6 +638,7 @@ private struct SmartThingsSceneTile: View {
           .font(Theme.text(14.5, weight: .semibold))
           .foregroundStyle(Theme.textSecondary)
           .padding(.top, 3)
+        Color.clear.frame(height: footer)
       }
       .padding(14)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -877,8 +927,11 @@ struct SmartThingsStyle {
       if let p = d.presence { parts.append(p == "present" ? tr("집에 있음", "Home") : tr("외출", "Away")) }
       if d.water == "dry" { parts.append(tr("이상 없음", "Dry")) }
       if d.setpoint != nil {
-        if let mode = d.thermostatMode { parts.append(modeText(mode)) }
-        if let state = d.operatingState, state != "idle" { parts.append(state == "heating" ? tr("난방 중", "Heating") : state == "cooling" ? tr("냉방 중", "Cooling") : state) }
+        switch d.operatingState {
+        case "heating": parts.append(tr("난방 중", "Heating"))
+        case "cooling": parts.append(tr("냉방 중", "Cooling"))
+        default: if let mode = d.thermostatMode { parts.append(modeText(mode)) }
+        }
       }
       if d.temperature != nil, let h = d.humidity { parts.append(tr("습도 \(Int(h.rounded()))%", "\(Int(h.rounded()))% humidity")) }
     }
