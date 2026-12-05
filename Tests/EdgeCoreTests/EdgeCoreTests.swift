@@ -479,6 +479,31 @@ import Testing
   }
 }
 
+@Suite struct EdgeOrientationTests {
+  private func report(_ head: [UInt8]) -> [UInt8] { head + [UInt8](repeating: 0, count: 64 - head.count) }
+
+  @Test func queryAsksForTheOrientation() {
+    let q = EdgeOrientation.query
+    #expect(q.count == 64 && Array(q.prefix(2)) == [0x01, 0x11] && q.dropFirst(2).allSatisfy { $0 == 0 })
+  }
+
+  @Test func quarterTurnsBecomeDegrees() {
+    // As read from a real Edge lying flat: 01 11 00 00 00 02 00 00.
+    #expect(EdgeOrientation.rotation(fromReport: report([0x01, 0x11, 0, 0, 0, 0x02, 0, 0])) == 0)
+    #expect(EdgeOrientation.rotation(fromReport: report([0x01, 0x11, 0, 0, 0, 0x02, 0, 1])) == 90)
+    #expect(EdgeOrientation.rotation(fromReport: report([0x01, 0x11, 0, 0, 0, 0x02, 0, 2])) == 180)
+    #expect(EdgeOrientation.rotation(fromReport: report([0x01, 0x11, 0, 0, 0, 0x02, 0, 3])) == 270)
+  }
+
+  @Test func otherReportsAreIgnored() {
+    #expect(EdgeOrientation.rotation(fromReport: report([0x01, 0x11, 0, 0, 0, 0x02, 0, 4])) == nil)  // unknown code
+    #expect(EdgeOrientation.rotation(fromReport: report([0x01, 0x0E, 0, 0, 0, 0x1D, 0, 1])) == nil)  // display settings
+    #expect(EdgeOrientation.rotation(fromReport: report([0x01, 0x11, 0, 0, 0, 0x01, 0, 1])) == nil)  // wrong length
+    #expect(EdgeOrientation.rotation(fromReport: report([0x02, 0x11, 0, 0, 0, 0x02, 0, 1])) == nil)  // other report ID
+    #expect(EdgeOrientation.rotation(fromReport: [0x01, 0x11, 0, 0, 0, 0x02, 0]) == nil)  // too short
+  }
+}
+
 @Suite struct GridPlacementTests {
   typealias P = GridLayout.Placement
 

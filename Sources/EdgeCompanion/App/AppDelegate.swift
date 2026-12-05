@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   let pointerGuard = PointerGuard()
   let evictor = WindowEvictor()
   let touchTest = TouchTestController()
+  let orientation = OrientationSensor()
   lazy var color = ColorService(settings: store)
   lazy var kiosk = KioskController {
     AnyView(DashboardView(store: SettingsStore.shared))
@@ -34,6 +35,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private var permissionTimer: Timer?
   private var lastSettledGeneration = 0
   private var panelOnScreen = false
+  /// Where the Edge's sensor last said it stands, until the picture has been turned to match.
+  private var sensedRotation: Int?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     Log.info(.app, "launch \(Bundle.main.bundleIdentifier ?? "(unbundled)")")
@@ -48,6 +51,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       self?.reconfigureInputGuards()
     }
     pointerGuard.onStatus = { [weak self] s in self?.model.pointerStatus = s }
+    orientation.onRotation = { [weak self] degrees in
+      guard let self else { return }
+      sensedRotation = degrees
+      matchRotation(in: monitor.state)
+    }
 
     store.$settings
       .removeDuplicates()
@@ -78,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         monitor.refresh()
       }
     }
+    matchRotation(in: state)
     color.edgeChanged(state)
     if state.display == nil, touchTest.isOpen { touchTest.close() }
     // Wake and unlock show up as state changes; the Dock may have moved meanwhile.
@@ -89,7 +98,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     updateSuspension()
   }
 
+  /// Turns the picture to where the sensor last said the Edge stands, once the Edge is on to turn.
+  /// Only the sensor turns it, so a rotation picked in System Settings stays until the Edge is turned.
+  private func matchRotation(in state: DisplayMonitor.State) {
+    guard store.settings.autoRotate, let degrees = sensedRotation, case let .connected(display, _) = state else { return }
+    sensedRotation = nil
+    guard display.rotation != degrees else { return }
+    // After this state change has gone round; the turn itself comes back as a new one.
+    DispatchQueue.main.async {
+      Log.info(.display, "turning the picture from \(display.rotation)° to \(degrees)°")
+      if let problem = DisplayRotator.rotate(display.id, to: degrees) { Log.error(.display, "can't turn the picture: \(problem)") }
+    }
+  }
+
   private func apply(settings s: AppSettings) {
+    orientation.setEnabled(s.autoRotate)
     touch.apply(settings: s)
     if let d = monitor.state.display {
       touch.edgeChanged(monitor.state, calibration: store.profile(for: d.profileKey).touchCalibration)

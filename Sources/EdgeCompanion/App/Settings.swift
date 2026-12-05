@@ -329,6 +329,8 @@ struct AppSettings: Codable, Equatable {
   var dockLockEnabled = true
   var evictWindows = true
   var ensureNativeResolution = true
+  /// Turn the picture when the Edge's own sensor says it was turned, as System Settings would.
+  var autoRotate = true
 
   // Dashboard
   var theme: DashboardTheme.ID = .midnight
@@ -379,6 +381,7 @@ struct AppSettings: Codable, Equatable {
     dockLockEnabled = v(.dockLockEnabled, dockLockEnabled)
     evictWindows = v(.evictWindows, evictWindows)
     ensureNativeResolution = v(.ensureNativeResolution, ensureNativeResolution)
+    autoRotate = v(.autoRotate, autoRotate)
     theme = v(.theme, theme)
     cardOpacities = v(.cardOpacities, cardOpacities).mapValues { min(max($0, 0), 1) }
     liveBackgrounds = v(.liveBackgrounds, liveBackgrounds)

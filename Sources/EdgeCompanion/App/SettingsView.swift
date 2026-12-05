@@ -73,6 +73,7 @@ private struct GeneralTab: View {
       Section {
         Toggle(tr("Dock이 Edge로 가지 않게", "Keep the Dock off the Edge"), isOn: $store.settings.dockLockEnabled)
         Toggle(tr("연결될 때 2560×720 기본 해상도 유지", "Keep the native 2560×720 resolution on connect"), isOn: $store.settings.ensureNativeResolution)
+        Toggle(tr("Edge를 세우거나 눕히면 화면도 함께 회전", "Turn the picture when the Edge is turned"), isOn: $store.settings.autoRotate)
       }
       Section(tr("권한", "Permissions")) {
         PermissionRow(title: tr("입력 모니터링", "Input Monitoring"), detail: tr("터치 장치를 읽는 데 필요해요", "Needed to read the touch controller"), granted: model.canListen) {
