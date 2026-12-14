@@ -24,6 +24,9 @@ struct EdgeDisplay: Equatable {
     EdgeIdentity.isNative(width: Int(pixelSize.width), height: Int(pixelSize.height))
   }
 
+  /// How the Edge stands, for views away from the dashboard, which goes by its own shape.
+  var orientation: GridLayout.Orientation { GridLayout.Orientation(rotation: rotation, size: pixelSize) }
+
   /// The AppKit screen for this display (bottom-left origin coordinates).
   var screen: NSScreen? {
     NSScreen.screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == id }

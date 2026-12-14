@@ -290,7 +290,8 @@ private struct DashboardTab: View {
   var body: some View {
     Form {
       Section(tr("위젯 배치", "Widget layout")) {
-        LayoutEditor(store: store, selected: $model.selectedWidget)
+        // Upright when the Edge stands upright; lying down when there is none.
+        LayoutEditor(store: store, orientation: model.edgeState.display?.orientation ?? .landscape, selected: $model.selectedWidget)
       }
       if let slot = model.selectedWidget.flatMap(store.settings.widget) {
         // A new identity per widget: what is typed for one must not carry over to the next.

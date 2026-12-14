@@ -65,8 +65,20 @@ public enum GridLayout {
     /// Portrait when the page is taller than it is wide.
     public init(_ size: CGSize) { self = size.height > size.width ? .portrait : .landscape }
 
+    /// How a display stands, from its `CGDisplayRotation` and the size of its picture: portrait when
+    /// turned a quarter either way, or when the picture is taller than wide.
+    public init(rotation: Int, size: CGSize) {
+      self = ((rotation % 180) + 180) % 180 == 90 ? .portrait : Orientation(size)
+    }
+
     public var columns: Int { self == .landscape ? GridLayout.columns : GridLayout.rows }
     public var rows: Int { self == .landscape ? GridLayout.rows : GridLayout.columns }
+
+    /// Columns and rows on a grid standing this way as those of the saved landscape grid, for a size,
+    /// a step or a spot: upright they trade places, and the same call turns them back.
+    public func oriented<T>(columns: T, rows: T) -> (columns: T, rows: T) {
+      self == .landscape ? (columns, rows) : (rows, columns)
+    }
   }
 
   public struct Placement: Equatable, Sendable {

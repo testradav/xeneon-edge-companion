@@ -553,6 +553,60 @@ import Testing
     #expect(!EdgeIdentity.isNative(width: 1920, height: 1080))
     #expect(!EdgeIdentity.isNative(width: 2560, height: 1440))
   }
+
+  @Test func standsAsTheDisplayIsTurned() {
+    typealias O = GridLayout.Orientation
+    #expect(O(rotation: 0, size: CGSize(width: 2560, height: 720)) == .landscape)
+    #expect(O(rotation: 180, size: CGSize(width: 2560, height: 720)) == .landscape)
+    #expect(O(rotation: 90, size: CGSize(width: 720, height: 2560)) == .portrait)
+    #expect(O(rotation: 270, size: CGSize(width: 720, height: 2560)) == .portrait)
+    // Either sign will do: a quarter turn whose mode still reads wide, or a tall mode unturned.
+    #expect(O(rotation: 90, size: CGSize(width: 2560, height: 720)) == .portrait)
+    #expect(O(rotation: -90, size: .zero) == .portrait)
+    #expect(O(rotation: 0, size: CGSize(width: 720, height: 2560)) == .portrait)
+  }
+
+  @Test func screenColumnsAreSavedRowsUpright() {
+    let wide = GridLayout.Orientation.landscape.oriented(columns: 1, rows: -1)
+    #expect(wide.columns == 1 && wide.rows == -1)
+    let tall = GridLayout.Orientation.portrait.oriented(columns: 1.5, rows: 6.0)
+    #expect(tall.columns == 6 && tall.rows == 1.5)
+    let back = GridLayout.Orientation.portrait.oriented(columns: tall.columns, rows: tall.rows)
+    #expect(back.columns == 1.5 && back.rows == 6)
+  }
+
+  /// What the layout editor does with the Edge upright: a drop, an arrow and a size step, each given
+  /// on screen, end up where they show on screen.
+  @Test func editingUprightGoesByTheScreen() throws {
+    let upright = GridLayout.Orientation.portrait
+    func shown(_ placements: [P], _ index: Int) throws -> P { try #require(placements.first { $0.index == index }).oriented(upright) }
+    let page = try #require(GridLayout.place([.small, .small], at: [GridSpot(column: 0, row: 0), GridSpot(column: 1, row: 0)]))
+    #expect(try shown(page, 1) == P(index: 1, column: 0, row: 1, columns: 1, rows: 1))
+
+    // Dropped with its corner at column 1, row 5 of the screen.
+    let drop = upright.oriented(columns: 1.0, rows: 5.0)
+    let dropped = GridLayout.moving(0, of: page, toColumn: drop.columns, row: drop.rows)
+    #expect(try shown(dropped, 0) == P(index: 0, column: 1, row: 5, columns: 1, rows: 1))
+    #expect(try shown(dropped, 1) == P(index: 1, column: 0, row: 1, columns: 1, rows: 1))
+
+    // The right arrow, then the down arrow.
+    let right = upright.oriented(columns: 1, rows: 0)
+    let moved = try #require(GridLayout.stepping(1, of: page, columns: right.columns, rows: right.rows))
+    #expect(try shown(moved, 1) == P(index: 1, column: 1, row: 1, columns: 1, rows: 1))
+    let down = upright.oriented(columns: 0, rows: 1)
+    let lower = try #require(GridLayout.stepping(1, of: page, columns: down.columns, rows: down.rows))
+    #expect(try shown(lower, 1) == P(index: 1, column: 0, row: 2, columns: 1, rows: 1))
+    let left = upright.oriented(columns: -1, rows: 0)
+    #expect(GridLayout.stepping(1, of: page, columns: left.columns, rows: left.rows) == nil)
+
+    // One more cell of width, then of height.
+    let wider = upright.oriented(columns: 1, rows: 0)
+    let grown = try #require(GridLayout.resizing(1, of: page, to: WidgetSize(columns: 1 + wider.columns, rows: 1 + wider.rows)))
+    #expect(try shown(grown, 1).columns == 2 && shown(grown, 1).rows == 1)
+    let taller = upright.oriented(columns: 0, rows: 1)
+    let stretched = try #require(GridLayout.resizing(1, of: page, to: WidgetSize(columns: 1 + taller.columns, rows: 1 + taller.rows)))
+    #expect(try shown(stretched, 1).columns == 1 && shown(stretched, 1).rows == 2)
+  }
 }
 
 @Suite struct EdgeOrientationTests {

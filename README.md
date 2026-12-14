@@ -83,7 +83,7 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
 - Turn the Edge upright and every page stands up with it: the grid becomes 2 columns by 8 rows, the left of a page
   goes to the top, and each widget lays itself out for its new shape. The Edge's own orientation sensor tells the
   app which way it stands, and the app turns the picture to match, as System Settings › Displays › Rotation would
-  (Settings › General, on by default).
+  (Settings › General, on by default). The layout editor in Settings stands up with it.
 - 80 dashboard themes in eight families of ten (Essentials, Nature, Sky, Space, Technology,
   Futuristic, Materials and Abstract), 12 of them light. Each has its own background, widget and
   terminal colors and widget borders. Transparency is adjustable per theme and per widget, and 39 of
@@ -164,7 +164,9 @@ display mode, applies color presets and opens Settings.
   cell at a time with the arrows, move it to another page or remove
   it. The settings below the layout are those of the tile you clicked, and change only that widget.
   Removing a widget removes its settings and leaves its cells free.
-  Sizes, widgets and pages without enough room are disabled.
+  Sizes, widgets and pages without enough room are disabled. With the Edge upright the layout stands
+  up beside the tile's controls, and dragging, the arrows, width and height all go by the screen; laid
+  down again, the Edge shows the same layout lying down.
 - Drag a page's tab above the layout to change the order of the pages. The Edge keeps showing the page
   it is on.
 - "Add widget…" lists the widgets by family: Monitors, Time & date, Weather, Photos & video, Music &
