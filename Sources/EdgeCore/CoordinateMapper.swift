@@ -24,10 +24,13 @@ public struct CoordinateMapper: Equatable, Sendable {
     var nx = clamp01(Double(x) / maxX)
     var ny = clamp01(Double(y) / maxY)
     (nx, ny) = calibration.apply(nx, ny)
+    // The controller counts along the panel lying flat. `CGDisplayRotation` says how far the panel
+    // itself is turned clockwise: at 90 its top edge is on the right and its left end at the top,
+    // at 270 its top edge is on the left and its right end at the top.
     switch ((rotation % 360) + 360) % 360 {
-    case 90: (nx, ny) = (ny, 1 - nx)
+    case 90: (nx, ny) = (1 - ny, nx)
     case 180: (nx, ny) = (1 - nx, 1 - ny)
-    case 270: (nx, ny) = (1 - ny, nx)
+    case 270: (nx, ny) = (ny, 1 - nx)
     default: break
     }
     // Stay one point inside the far edges so a touch on the border never lands on the neighbouring display.

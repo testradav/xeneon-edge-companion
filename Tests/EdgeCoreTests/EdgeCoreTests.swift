@@ -41,6 +41,82 @@ import Testing
     #expect(m.map(x: 0, y: 0) == CGPoint(x: 100, y: 10))
   }
 
+  /// The model: the touch controller counts x along the long side and y down the short side of the
+  /// Edge lying flat. `CGDisplayRotation` is how far the panel itself is turned clockwise (its header:
+  /// at 90° "what was the physical top is now the right side"), and macOS turns the picture back the
+  /// other way so it reads upright. So at 90 the panel's left end is at the top and its top edge on
+  /// the right; at 270 its right end is at the top and its top edge on the left. A finger moving left
+  /// on the screen moves along raw +y at 90 and raw -y at 270; moving up, along raw -x and raw +x.
+  private func raw(across a: Double, down d: Double, rotation: Int) -> (x: UInt16, y: UInt16) {
+    let (nx, ny): (Double, Double)
+    switch rotation {
+    case 90: (nx, ny) = (d, 1 - a)
+    case 180: (nx, ny) = (1 - a, 1 - d)
+    case 270: (nx, ny) = (1 - d, a)
+    default: (nx, ny) = (a, d)
+    }
+    return (UInt16((nx * 16383).rounded()), UInt16((ny * 9599).rounded()))
+  }
+
+  /// The Edge as macOS lays it out, from a real one: left of the main display, upright when turned.
+  private func screen(_ rotation: Int) -> CGRect {
+    rotation % 180 == 0 ? CGRect(x: -2560, y: 0, width: 2560, height: 720) : CGRect(x: -2009, y: 0, width: 720, height: 2560)
+  }
+
+  @Test(arguments: [0, 90, 180, 270]) func tapsLandWhereTheFingerIs(rotation: Int) {
+    let b = screen(rotation)
+    let m = CoordinateMapper(displayBounds: b, rotation: rotation)
+    for (a, d) in [(0.0, 0.0), (1, 0), (0, 1), (1, 1), (0.25, 0.1), (0.8, 0.6)] {
+      let r = raw(across: a, down: d, rotation: rotation)
+      let p = m.map(x: r.x, y: r.y)
+      #expect(abs(p.x - (b.minX + a * (b.width - 1))) < 0.5 && abs(p.y - (b.minY + d * (b.height - 1))) < 0.5, "\(a), \(d)")
+    }
+  }
+
+  /// A finger moving from one point of the screen to another, as fractions across and down, through
+  /// the mapper and the gesture engine: the total scroll it makes.
+  private func swipe(rotation: Int, from: (Double, Double), to: (Double, Double)) -> (dx: Double, dy: Double) {
+    let m = CoordinateMapper(displayBounds: screen(rotation), rotation: rotation)
+    var g = GestureEngine()
+    var actions: [GestureAction] = []
+    var last = CGPoint.zero
+    for i in 0 ... 12 {
+      let t = Double(i) / 12
+      let r = raw(across: from.0 + (to.0 - from.0) * t, down: from.1 + (to.1 - from.1) * t, rotation: rotation)
+      last = m.map(x: r.x, y: r.y)
+      actions += g.handle(down: true, point: last, time: t * 0.2)
+    }
+    actions += g.handle(down: false, point: last, time: 0.21)
+    return actions.reduce((0, 0)) { total, action in
+      guard case let .scroll(_, dx, dy, _) = action else { return total }
+      return (total.dx + dx, total.dy + dy)
+    }
+  }
+
+  /// The dashboard turns the page on a sideways swipe of over 90 points, and offers an upward one of
+  /// over 70 to the widget under it, each when it is 1.5 times its other way.
+  @Test(arguments: [0, 90, 180, 270]) func swipesGoTheWayTheFingerGoes(rotation: Int) {
+    let left = swipe(rotation: rotation, from: (0.8, 0.5), to: (0.2, 0.5))
+    #expect(left.dx < -90 && abs(left.dx) > abs(left.dy) * 1.5)
+    let right = swipe(rotation: rotation, from: (0.2, 0.5), to: (0.8, 0.5))
+    #expect(right.dx > 90 && abs(right.dx) > abs(right.dy) * 1.5)
+    let up = swipe(rotation: rotation, from: (0.5, 0.6), to: (0.5, 0.4))
+    #expect(up.dy < -70 && abs(up.dy) > abs(up.dx) * 1.5)
+    let down = swipe(rotation: rotation, from: (0.5, 0.4), to: (0.5, 0.6))
+    #expect(down.dy > 70 && abs(down.dy) > abs(down.dx) * 1.5)
+  }
+
+  @Test func uprightSwipesRunAlongTheShortSide() {
+    // Left on the upright screen is toward the panel's bottom edge at 90 and its top edge at 270.
+    #expect(raw(across: 0.2, down: 0.5, rotation: 90).y > raw(across: 0.8, down: 0.5, rotation: 90).y)
+    #expect(raw(across: 0.2, down: 0.5, rotation: 270).y < raw(across: 0.8, down: 0.5, rotation: 270).y)
+    let m90 = CoordinateMapper(displayBounds: screen(90), rotation: 90)
+    let m270 = CoordinateMapper(displayBounds: screen(270), rotation: 270)
+    // The panel's top-left corner is at the screen's top right at 90 and bottom left at 270.
+    #expect(m90.map(x: 0, y: 0) == CGPoint(x: -1290, y: 0))
+    #expect(m270.map(x: 0, y: 0) == CGPoint(x: -2009, y: 2559))
+  }
+
   @Test func calibrationSolve() throws {
     let cal = try #require(TouchCalibration.solve(
       expected: CGPoint(x: 0.1, y: 0.1), touched: CGPoint(x: 0.12, y: 0.08),
