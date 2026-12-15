@@ -48,6 +48,8 @@ struct WidgetSettingsSide: View {
       VStack(alignment: .leading, spacing: 20) { content() }
         // So the last settings scroll clear of the turned-up corner.
         .padding(.bottom, PageCorner.leg(for: Theme.cardFrame.corners))
+        // So a finger scrolls them wherever it lands.
+        .background(alignment: .topLeading) { SettingsScrollAnchor().frame(width: 1, height: 1) }
         .frame(maxWidth: 1000)
         .frame(maxWidth: .infinity)
     }
