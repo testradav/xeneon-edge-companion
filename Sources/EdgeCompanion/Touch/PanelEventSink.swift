@@ -34,7 +34,7 @@ final class PanelEventSink {
       chain.append(String(String(describing: type(of: cur)).prefix(32)))
       v = cur.superview
     }
-    traceScroll = scrollTarget?.enclosingScrollView
+    traceScroll = (scrollTarget as? NSScrollView) ?? scrollTarget?.enclosingScrollView
     traceStart = traceScroll?.documentVisibleRect.minY ?? -1
     let sizes = traceScroll.map { "doc \(Int($0.documentView?.frame.height ?? -1)) visible \(Int($0.documentVisibleRect.height))" } ?? "no scroll view"
     note("target \(chain.isEmpty ? "none" : chain.joined(separator: "<")) (\(sizes))")
@@ -93,7 +93,7 @@ final class PanelEventSink {
         break
       case let .pointerDown(p, _) where isOnOpenSettings(p, in: window):
         settingsDrag = (p, false)
-        scrollTarget = hitView(at: p, in: window)
+        scrollTarget = scrollView(at: p, in: window)
         traceTarget()
       case let .pointerDrag(p) where settingsDrag != nil:
         guard let drag = settingsDrag, p != drag.last else { break }
@@ -117,7 +117,7 @@ final class PanelEventSink {
         post(.rightMouseUp, at: p, clickCount: 1, in: window)
       case let .scroll(p, dx, dy, phase):
         if phase == .began {
-          scrollTarget = hitView(at: p, in: window)
+          scrollTarget = scrollView(at: p, in: window)
           scrollTravel = (0, 0)
           scrollStart = p
           traceTarget()
@@ -217,6 +217,15 @@ final class PanelEventSink {
     if let phase = momentumPhase { cg.setIntegerValueField(.scrollWheelEventMomentumPhase, value: EventTag.momentumPhaseValue(phase)) }
     guard let e = NSEvent(cgEvent: cg) else { return }
     target.scrollWheel(with: e)
+  }
+
+  /// What a scroll at `p` goes to: on a widget's open settings, their scroll view, which the hit
+  /// test below often misses; elsewhere the view under the finger.
+  private func scrollView(at p: CGPoint, in window: NSWindow) -> NSView? {
+    if isOnOpenSettings(p, in: window), let settings = WidgetFlip.shared.settingsScrollView(at: windowPoint(p, in: window), in: window) {
+      return settings
+    }
+    return hitView(at: p, in: window)
   }
 
   private func hitView(at p: CGPoint, in window: NSWindow) -> NSView? {

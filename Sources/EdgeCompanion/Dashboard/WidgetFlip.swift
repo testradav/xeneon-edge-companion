@@ -80,6 +80,22 @@ final class WidgetFlip: ObservableObject {
       .offsetBy(dx: Theme.padding, dy: Theme.padding)
   }
 
+  // MARK: Scrolling
+
+  /// Views inside the open settings' scroll views. AppKit's hit test often finds the dashboard's
+  /// hosting view under a finger instead of the scroll view, so touches scroll these directly.
+  private let scrollAnchors = NSHashTable<NSView>.weakObjects()
+
+  fileprivate func anchor(_ view: NSView, on: Bool) {
+    if on { scrollAnchors.add(view) } else { scrollAnchors.remove(view) }
+  }
+
+  /// The open settings' scroll view under `windowPoint`, in `window`'s base coordinates.
+  func settingsScrollView(at windowPoint: NSPoint, in window: NSWindow) -> NSScrollView? {
+    let scrolls = scrollAnchors.allObjects.filter { $0.window === window }.compactMap(\.enclosingScrollView)
+    return scrolls.first { $0.convert($0.bounds, to: nil).contains(windowPoint) } ?? scrolls.first
+  }
+
   // MARK: Keyboard
 
   private static var panel: NSWindow? { NSApp.windows.first { $0 is KioskPanel } }
@@ -91,6 +107,21 @@ final class WidgetFlip: ObservableObject {
     guard let panel, panel.isKeyWindow else { return }
     panel.makeFirstResponder(nil)
     panel.resignKey()
+  }
+}
+
+/// Put inside the settings' scroll content, so `WidgetFlip` can find the scroll view around it.
+struct SettingsScrollAnchor: NSViewRepresentable {
+  func makeNSView(context: Context) -> Anchor { Anchor() }
+  func updateNSView(_ nsView: Anchor, context: Context) {}
+
+  final class Anchor: NSView {
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      WidgetFlip.shared.anchor(self, on: window != nil)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
   }
 }
 
