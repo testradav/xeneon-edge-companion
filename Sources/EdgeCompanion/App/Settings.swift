@@ -340,6 +340,8 @@ struct AppSettings: Codable, Equatable {
   var scrollSpeed = 1.0
   var momentumScrolling = true
   var restoreCursorAfterTouch = true
+  /// A short chirp each time a finger lands on the Edge.
+  var touchChirp = TouchChirp()
 
   // Edge as a dedicated surface
   var dashboardEnabled = true
@@ -402,6 +404,7 @@ struct AppSettings: Codable, Equatable {
     scrollSpeed = v(.scrollSpeed, scrollSpeed)
     momentumScrolling = v(.momentumScrolling, momentumScrolling)
     restoreCursorAfterTouch = v(.restoreCursorAfterTouch, restoreCursorAfterTouch)
+    touchChirp = v(.touchChirp, touchChirp)
     dashboardEnabled = v(.dashboardEnabled, dashboardEnabled)
     mouseFenceEnabled = v(.mouseFenceEnabled, mouseFenceEnabled)
     fenceBypassWithOption = v(.fenceBypassWithOption, fenceBypassWithOption)

@@ -162,6 +162,18 @@ private struct TouchTab: View {
         }
         Toggle(tr("다른 앱을 터치한 뒤 커서를 원래 자리로", "Return the cursor after touching other apps"), isOn: $store.settings.restoreCursorAfterTouch)
       }
+      Section(tr("소리", "Sound")) {
+        Toggle(tr("터치할 때 소리", "Chirp on touch"), isOn: $store.settings.touchChirp.isOn)
+        if store.settings.touchChirp.isOn {
+          LabeledContent(tr("음량", "Volume")) {
+            Slider(value: $store.settings.touchChirp.volume, in: 0.1 ... 1)
+              .frame(width: 220)
+            Text("\(Int((store.settings.touchChirp.volume * 100).rounded()))%").monospacedDigit().frame(width: 44)
+            Button { TouchChirpPlayer.shared.play() } label: { Image(systemName: "play.fill") }
+              .help(tr("들어 보기", "Play"))
+          }
+        }
+      }
       Section {
         Text(tr(
           "멀티터치는 macOS에서 패널 펌웨어가 켜 주지 않아서 지원하지 않아요. 대신 한 손가락으로 끌면 스크롤, 길게 누르면 우클릭이에요. 잠깐 누르고 있다가 끌면 드래그가 돼요.",

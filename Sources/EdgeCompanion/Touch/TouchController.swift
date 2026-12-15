@@ -96,6 +96,7 @@ final class TouchController: ObservableObject {
     cfg.scrollMultiplier = settings.scrollSpeed
     cfg.momentumEnabled = settings.momentumScrolling
     systemSink.restoreCursor = settings.restoreCursorAfterTouch
+    TouchChirpPlayer.shared.update(settings.touchChirp)
     stateLock.lock()
     pendingConfig = cfg
     stateLock.unlock()
@@ -215,6 +216,8 @@ final class TouchController: ObservableObject {
 
   private func dispatch(_ actions: [GestureAction]) {
     guard !actions.isEmpty else { return }
+    // Straight from here, so a busy main thread doesn't delay it; the player only queues a block.
+    if TouchChirp.plays(for: actions) { TouchChirpPlayer.shared.play() }
     DispatchQueue.main.async { self.route(actions) }
   }
 
