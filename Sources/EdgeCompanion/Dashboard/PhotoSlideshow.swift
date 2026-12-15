@@ -490,9 +490,9 @@ struct PhotoSlideshowView: View {
   private var pausedBadge: some View {
     Image(systemName: "pause.fill")
       .font(.system(size: 13, weight: .bold))
-      .foregroundStyle(Color.white.opacity(0.9))
+      .foregroundStyle(Theme.ink.opacity(0.9))
       .frame(width: 30, height: 30)
-      .background(Circle().fill(Color.black.opacity(0.45)))
+      .background(Circle().fill(Theme.scrim.opacity(0.45)))
       .padding(12)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
   }
@@ -563,7 +563,7 @@ struct PhotoActions: View {
     .padding(14)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(
-      LinearGradient(colors: [.black.opacity(0.62), .black.opacity(0.28), .black.opacity(0.28), .black.opacity(0.72)],
+      LinearGradient(colors: [Theme.scrim.opacity(0.62), Theme.scrim.opacity(0.28), Theme.scrim.opacity(0.28), Theme.scrim.opacity(0.72)],
                      startPoint: .top, endPoint: .bottom)
     )
     .onChange(of: subject.frameID) { _, _ in armed = nil }
@@ -578,9 +578,9 @@ struct PhotoActions: View {
     HStack(alignment: .top, spacing: 8) {
       VStack(alignment: .leading, spacing: 2) {
         if let date = subject.date {
-          Text(Self.date(date)).font(Theme.text(16, weight: .semibold)).foregroundStyle(Color.white.opacity(0.95))
+          Text(Self.date(date)).font(Theme.text(16, weight: .semibold)).foregroundStyle(Theme.ink.opacity(0.95))
         }
-        Text(subject.album).font(Theme.text(13, weight: .medium)).foregroundStyle(Color.white.opacity(0.7))
+        Text(subject.album).font(Theme.text(13, weight: .medium)).foregroundStyle(Theme.ink.opacity(0.7))
       }
       .lineLimit(1)
       Spacer(minLength: 0)
@@ -690,11 +690,11 @@ private struct PhotoActionButton: View {
         Image(systemName: symbol).font(.system(size: label == nil ? size * 0.36 : 15, weight: .semibold))
         if let label { Text(label).font(Theme.text(14, weight: .semibold)).lineLimit(1).fixedSize() }
       }
-      .foregroundStyle(Color.white.opacity(0.95))
+      .foregroundStyle(tint == nil ? Theme.ink.opacity(0.95) : Theme.onAccent)
       .padding(.horizontal, label == nil ? 0 : 13)
       .frame(width: label == nil ? size : nil, height: label == nil ? size : 44)
-      .background(Capsule().fill(tint ?? Color.black.opacity(0.5)))
-      .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+      .background(Capsule().fill(tint ?? Theme.scrim.opacity(0.5)))
+      .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.18), lineWidth: 1))
       .contentShape(Capsule())
       .opacity(enabled ? 1 : 0.4)
     }
@@ -721,9 +721,9 @@ private struct PhotoNotice: View {
       Text(text).lineLimit(2).multilineTextAlignment(.center)
     }
     .font(Theme.text(13, weight: .medium))
-    .foregroundStyle(Color.white.opacity(0.95))
+    .foregroundStyle(Theme.ink.opacity(0.95))
     .padding(.horizontal, 12)
     .padding(.vertical, 7)
-    .background(Capsule().fill(Color.black.opacity(0.6)))
+    .background(Capsule().fill(Theme.scrim.opacity(0.6)))
   }
 }
