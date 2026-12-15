@@ -3,7 +3,7 @@ import EdgeCore
 import SwiftUI
 
 /// Which widget is turned over to its settings. Touching a widget's turned-up bottom-right corner turns
-/// its page at once, like a book's, uncovering the settings; touching theirs, or Done, turns them away.
+/// its page at once, like a book's, uncovering the settings; touching theirs, or Done, turns it back.
 final class WidgetFlip: ObservableObject {
   static let shared = WidgetFlip()
 
@@ -215,8 +215,6 @@ struct PageFold {
 
   /// Where the page is turned up, uncovering what lies under it.
   var uncovered: Path { card.intersection(beyond) }
-  /// Where the page still lies flat.
-  var flat: Path { card.subtracting(beyond) }
 
   /// The turned-up part: the back of the paper, folded over the crease, and the shadows it casts.
   /// `under` fills what it uncovers, where nothing else is drawn there.
@@ -270,7 +268,8 @@ extension EnvironmentValues {
   }
 }
 
-/// Hides a widget once its settings cover it, and shows it again the moment they start to turn away.
+/// Hides a widget once its settings cover it, and shows it again under them the moment they start to
+/// close, for its page to turn back over them.
 struct UnderSettings: ViewModifier {
   let turned: Bool
 
@@ -279,16 +278,17 @@ struct UnderSettings: ViewModifier {
   }
 }
 
-/// The settings arriving and leaving like a book's pages turned from the bottom-right corner. Opening,
-/// the widget's page turns up from its corner and off, uncovering the settings, which then spread to
-/// their full size. Closing, the settings' own page turns off the same way, uncovering the widget.
+/// The settings arriving like a book's page turned from the bottom-right corner, and leaving the same
+/// way backwards. Opening, the widget's page turns up from its corner and off, uncovering the
+/// settings, which then spread to their full size. Closing, they draw back in to the widget's size,
+/// and its page turns back down over them to its resting fold.
 struct SettingsTurn: Transition {
   /// The widget's frame and that of its settings, where they are drawn on the page.
   let widget: CGRect
   let settings: CGRect
 
   func body(content: Content, phase: TransitionPhase) -> some View {
-    content.modifier(PageTurn(open: phase == .willAppear ? 0 : 1, away: phase == .didDisappear ? 1 : 0,
+    content.modifier(PageTurn(open: phase.isIdentity ? 1 : 0,
                               widget: widget.offsetBy(dx: -settings.minX, dy: -settings.minY), settings: settings))
   }
 }
@@ -296,15 +296,13 @@ struct SettingsTurn: Transition {
 private struct PageTurn: ViewModifier, Animatable {
   /// 0 while the widget's page lies over the settings, 1 once they are open at full size.
   var open: Double
-  /// 0 while the settings lie open, 1 once their page has turned off.
-  var away: Double
   /// The widget, in the settings' own coordinates.
   let widget: CGRect
   let settings: CGRect
 
-  var animatableData: AnimatablePair<Double, Double> {
-    get { AnimatablePair(open, away) }
-    set { (open, away) = (newValue.first, newValue.second) }
+  var animatableData: Double {
+    get { open }
+    set { open = newValue }
   }
 
   private var bounds: CGRect { CGRect(origin: .zero, size: settings.size) }
@@ -329,43 +327,31 @@ private struct PageTurn: ViewModifier, Animatable {
   func body(content: Content) -> some View {
     let corners = Theme.cardFrame.corners
     let widgetPage = turned < 1 ? PageFold.turning(turned, corners: corners, in: widget) : nil
-    let settingsPage = away > 0 ? PageFold.turning(away, corners: corners, in: bounds) : nil
     let paper = Theme.surface, ink = Theme.ink
     // The settings rest under the widget's page, so they cast no shadow until it is off.
     let rise = spreads ? spread : turned * turned * turned
     content
-      .environment(\.pageTurning, open < 1 || away > 0)
+      .environment(\.pageTurning, open < 1)
       .mask(alignment: .topLeading) {
-        TurnMask(shown: shown(widgetPage, settingsPage, corners: corners))
+        TurnMask(shown: shown(widgetPage, corners: corners))
           .frame(width: settings.width, height: settings.height)
           .offset(x: settings.minX, y: settings.minY)
       }
       .overlay(alignment: .topLeading) {
-        if widgetPage != nil || settingsPage != nil {
-          Canvas { ctx, _ in
-            widgetPage?.draw(in: ctx, paper: paper, ink: ink, under: nil)
-            settingsPage?.draw(in: ctx, paper: paper, ink: ink, under: nil)
-          }
-          .frame(width: settings.width, height: settings.height)
-          .offset(x: settings.minX, y: settings.minY)
-          .allowsHitTesting(false)
+        if let widgetPage {
+          Canvas { ctx, _ in widgetPage.draw(in: ctx, paper: paper, ink: ink, under: nil) }
+            .frame(width: settings.width, height: settings.height)
+            .offset(x: settings.minX, y: settings.minY)
+            .allowsHitTesting(false)
         }
       }
-      .shadow(color: .black.opacity(0.4 * rise * (1 - away)), radius: 24, y: 8)
+      .shadow(color: .black.opacity(0.4 * rise), radius: 24, y: 8)
   }
 
   /// What of the settings shows, in their own coordinates; nil when all of it does.
-  private func shown(_ widgetPage: PageFold?, _ settingsPage: PageFold?, corners: CardFrame.Corners) -> Path? {
-    var path: Path?
-    if let widgetPage {
-      path = widgetPage.uncovered
-    } else if open < 1 {
-      path = CardShape(corners).path(in: openRect)
-    }
-    if let settingsPage {
-      path = path.map { $0.intersection(settingsPage.flat) } ?? settingsPage.flat
-    }
-    return path
+  private func shown(_ widgetPage: PageFold?, corners: CardFrame.Corners) -> Path? {
+    if let widgetPage { return widgetPage.uncovered }
+    return open < 1 ? CardShape(corners).path(in: openRect) : nil
   }
 }
 
