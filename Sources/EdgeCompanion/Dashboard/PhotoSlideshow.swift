@@ -448,13 +448,14 @@ struct PhotoSlideshowView: View {
           placeholder
         }
         if slideshow.actionsShown, let frame = slideshow.frame {
-          PhotoActions(slideshow: slideshow, subject: .init(frame, albumTitle: album.title))
+          PhotoActions(slideshow: slideshow, subject: .init(frame, albumTitle: album.title), bottomInset: Self.bottomInset(width: geo.size.width))
             .transition(.opacity)
         } else {
           if slideshow.isPaused, slideshow.frame != nil { pausedBadge }
           if let notice = slideshow.notice {
             PhotoNotice(notice: notice)
-              .padding(14)
+              .padding(.horizontal, 14)
+              .padding(.bottom, Self.bottomInset(width: geo.size.width))
               .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
           }
         }
@@ -481,6 +482,15 @@ struct PhotoSlideshowView: View {
         slideshow.advance()
       }
     }
+  }
+
+  /// How far above the bottom edge the controls along it sit. On a one-column card they reach the
+  /// turned-up corner, where a touch turns the widget over, so they sit just above its reach.
+  /// Wider cards center them well clear of it.
+  static func bottomInset(width: CGFloat) -> CGFloat {
+    guard width < 500 else { return 14 }
+    // The row ends at least 14 pt from the right edge; x + y past the reach is clear of it.
+    return max(14, CGFloat(PageCorner.reach(for: Theme.cardFrame.corners)) - 10)
   }
 
   private func pixels(_ size: CGSize) -> CGSize {
@@ -534,13 +544,15 @@ struct PhotoActions: View {
 
   @ObservedObject var slideshow: PhotoSlideshow
   let subject: Subject
+  /// Space under the bottom row, kept clear of the turned-up corner.
+  var bottomInset: CGFloat = 14
   @State private var armed: Edit?
 
   private enum Edit { case remove, hide }
 
   var body: some View {
     let busy = slideshow.isLoading || slideshow.isChanging
-    VStack(spacing: 10) {
+    VStack(spacing: 8) {
       header
       Spacer(minLength: 0)
       HStack(spacing: 22) {
@@ -560,7 +572,9 @@ struct PhotoActions: View {
       }
       edits(busy: busy)
     }
-    .padding(14)
+    .padding(.horizontal, 14)
+    .padding(.top, 14)
+    .padding(.bottom, bottomInset)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(
       LinearGradient(colors: [Theme.scrim.opacity(0.62), Theme.scrim.opacity(0.28), Theme.scrim.opacity(0.28), Theme.scrim.opacity(0.72)],
