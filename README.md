@@ -161,8 +161,9 @@ display mode, applies color presets and opens Settings.
 - Swipe sideways on the dashboard to change pages. Widgets with dots at the bottom have their own
   pages; swipe on the widget or tap a dot.
 - Every dashboard widget has its bottom-right corner turned up like a page. Touch the corner and the
-  widget turns over to its settings at once: what it shows, its size, column, row and page, or removing it.
-  Small widgets grow to 2×2 meanwhile. Touch the corner of the settings, or tap Done, to turn it back.
+  widget's page turns away from it like a book's, uncovering its settings: what it shows, its size, column,
+  row and page, or removing it. Small widgets' settings then spread to 2×2. Settings that don't fit scroll;
+  drag anywhere on them. Touch the corner of the settings, or tap Done, to turn their page away again.
   Text is typed on the Mac's keyboard after touching the field.
 - Settings → Dashboard → Widget layout: drag a tile to any cell. The others stay where they are; only
   tiles in the way move, as little as possible. Click a tile to change its width and height, move it a
