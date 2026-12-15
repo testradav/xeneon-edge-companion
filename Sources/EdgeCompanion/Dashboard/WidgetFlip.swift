@@ -3,7 +3,8 @@ import EdgeCore
 import SwiftUI
 
 /// Which widget is turned over to its settings. Touching a widget's turned-up bottom-right corner turns
-/// its page at once, like a book's, uncovering the settings; touching theirs, or Done, turns it back.
+/// its page at once, like a book's, uncovering the settings; touching the close tab in their corner, or
+/// Done, turns it back.
 final class WidgetFlip: ObservableObject {
   static let shared = WidgetFlip()
 
@@ -145,6 +146,39 @@ struct TurnCorner: View {
           .contentShape(CornerReach())
           .onTapGesture(perform: action)
       }
+  }
+}
+
+/// The open settings' bottom-right corner: a tab that closes them, where the widget's own corner turns
+/// up, over the same area. Touches on the Edge close them as the finger lands, in
+/// `WidgetFlip.touchCorner`; this takes clicks.
+struct CloseCorner: View {
+  let action: () -> Void
+  @Environment(\.pageTurning) private var turning
+
+  var body: some View {
+    let reach = PageCorner.reach(for: Theme.cardFrame.corners)
+    ZStack(alignment: .bottomTrailing) {
+      CornerReach()
+        .fill(Theme.cpu)
+        .frame(width: reach, height: reach)
+        .contentShape(CornerReach())
+        .onTapGesture(perform: action)
+      // At the middle of the tab, a third of the way in from both edges.
+      Image(systemName: "xmark")
+        .font(.system(size: 18, weight: .bold))
+        .foregroundStyle(Theme.onAccent)
+        .frame(width: reach * 2 / 3, height: reach * 2 / 3)
+        .allowsHitTesting(false)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+    .clipShape(Theme.cardShape)
+    .opacity(turning ? 0 : 1)
+    .animation(.easeOut(duration: 0.15), value: turning)
+    .accessibilityElement()
+    .accessibilityLabel(tr("설정 닫기", "Close settings"))
+    .accessibilityAddTraits(.isButton)
+    .accessibilityAction { action() }
   }
 }
 
