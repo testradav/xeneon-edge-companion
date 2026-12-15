@@ -75,6 +75,11 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   chips filter the tiles, more than fit turn as pages, and scenes run from a column at the side.
   Unlocking, and opening or closing doors and valves, take a second tap. Each SmartThings widget
   can show one location and leave devices out.
+- An X feed widget: your X account's home timeline, the posts of the accounts you follow, with each
+  author's picture and name, the time, the text, a thumbnail and the reply, repost and like counts.
+  A 1×1 shows the newest post, narrow sizes a list and wide ones columns side by side, all scrolled
+  by touch. It reads through your own X developer app on X's pay-per-use API, and as little as it
+  can (see Usage).
 - Mac notifications on the Edge (optional): when a notification banner appears, the dashboard
   blurs and shows it large for about two seconds.
 - A grid of 8 columns by 2 rows per page, so up to sixteen 1×1 widgets; a widget can be up to
@@ -170,7 +175,7 @@ display mode, applies color presets and opens Settings.
 - Drag a page's tab above the layout to change the order of the pages. The Edge keeps showing the page
   it is on.
 - "Add widget…" lists the widgets by family: Monitors, Time & date, Weather, Photos & video, Music &
-  sound, Web pages, Social, Finance, Home, Developer, Mac controls and Layout. Pick a family, or search all
+  sound, Web pages, News, Social, Finance, Home, Developer, Mac controls and Layout. Pick a family, or search all
   of them by name or by what a widget shows. "Add all" beside a family adds one of each of its widgets:
   to the current page if they fit on it together, otherwise to a new page at the end.
 - Web page widget: click its tile in the widget layout and set the address and zoom. "Open"
@@ -210,6 +215,32 @@ display mode, applies color presets and opens Settings.
   from account.smartthings.com/tokens works too, but tokens made since December 30, 2024 expire
   after 24 hours, and SmartThings means them for testing. Below the account, pick the widget's location, whether it shows scenes, and which
   devices it shows; the same settings are on the widget's back.
+- X feed widget: click its tile in the widget layout. It needs your own X developer app:
+  1. Sign in at console.x.com with your X account and open your app, or create one.
+  2. Under User authentication settings, turn on OAuth 2.0 with app type Native App and Read
+     permission, and add the callback URL `http://127.0.0.1:47824/callback` exactly.
+  3. Set a spending limit under billing.
+  4. Copy the OAuth 2.0 Client ID (not the API key, secret or bearer token) and paste it in Settings.
+  5. Click Connect X and allow access in the browser.
+
+  No client secret is needed (PKCE), and all X feed widgets share the connection. Below it, each
+  widget can hide replies and reposts, turn thumbnails off, and read every 15, 30 or 60 minutes;
+  the same settings are on the widget's back. Tap the arrow on the widget to read new posts now, at
+  most once a minute.
+
+  What it costs: X bills pay-per-use from your credits for every resource it returns, about $0.005
+  a post, $0.010 a user and $0.005 a media object, and doesn't bill again for what it already
+  returned that UTC day. The widget keeps reads down. It reads only while it is on screen and the
+  Edge is awake, and asks only for posts newer than the newest it has, at most 10 at a time. Hidden
+  replies and reposts are left out by X, so they aren't billed. Authors' names and pictures are
+  looked up once and kept for a month instead of with every read. Widgets with the same settings
+  share one feed, and the last 50 posts are kept, so a relaunch doesn't read them again. On screen
+  all day at 15 minutes, that is at most 96 reads of 10 posts, 960 posts or about $4.80, and far
+  less when fewer new posts come in; thumbnails can add a media read each. Signing in reads your
+  account once (one user). Settings shows the posts loaded today (UTC) and an estimate; X's
+  Developer Console has the real bill. When the credits run out or the spending limit is reached,
+  the widget stops reading and says so until you tap Try again or the next UTC day. If X stops
+  accepting the sign-in, the widget asks you to reconnect in Settings.
 - Monitors: the settings on a widget's back, or below its tile in the widget layout, have a warning and a critical limit
   for each reading, how long it has to stay past the limit, the sound and the banner. Coloured marks
   on the gauges and dashed lines in the charts show the limits. Tap a flashing widget to silence it
@@ -342,6 +373,16 @@ MonitorControl.
   you tap. Left on screen all month, that is under half of the Developer Plan's 100,000 calls. The Client Secret and tokens are kept in the login keychain. Signing in with an app opens
   SmartThings' consent page in your browser, which then goes to the redirect address you registered
   (by default httpbin.org, which only shows that address back).
+- The X feed widget talks only to X's API (api.x.com), with your own app's Client ID and the access
+  you granted, once you connect it: your account's name once at sign-in, then your home timeline's
+  newest posts every 15 minutes (or the interval you pick) only while the widget is on screen and
+  the Edge is awake, plus the names and pictures of authors it hasn't seen in a month. Pictures and
+  thumbnails load from X's image CDN (pbs.twimg.com) and are cached in
+  `~/Library/Caches/EdgeCompanion/XImages`. Sign-in uses PKCE through a one-shot listener on
+  127.0.0.1:47824, and the tokens are kept in the login keychain and never logged. The last 50
+  posts, their authors and the day's read count are kept in
+  `~/Library/Application Support/EdgeCompanion/x-feed.json`. Disconnect ends the sign-in on X and
+  forgets the posts.
 - The stocks widget sends the symbols you set to Yahoo Finance's public chart endpoint, without an
   account or cookies: every minute while a market is open and every 15 minutes otherwise, only while the
   widget is on screen, plus once when you apply new symbols in Settings. The endpoint is

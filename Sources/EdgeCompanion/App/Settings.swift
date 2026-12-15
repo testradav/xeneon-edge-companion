@@ -29,6 +29,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
   case homeTemperature
   /// The house's SmartThings devices to switch, lock and adjust, and its scenes.
   case smartThings
+  /// The signed-in X account's home timeline (options in `WidgetOptions.xFeed`).
+  case xFeed
   /// Upcoming events and a month from the Mac's Calendar accounts.
   case calendar
   /// A full-height terminal, at least two columns wide.
@@ -58,6 +60,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case .clock, .weather, .stocks, .calendar, .web, .terminal, .launcher: return true
     case .monitor, .temperatures, .chipClocks, .energy, .memoryPressure, .storage, .networkQuality, .activity, .batteryDetail, .diagnostics: return true
     case .smartThings: return true
+    case .xFeed: return true
     default: return false
     }
   }
@@ -77,6 +80,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case .calendar: return .wide
     case .monitor: return WidgetSize(columns: 4, rows: 2)
     case .smartThings: return WidgetSize(columns: 8, rows: 2)
+    case .xFeed: return .large
     case .temperatures, .chipClocks, .energy, .memoryPressure, .storage, .networkQuality, .activity, .batteryDetail, .diagnostics: return .wide
     default: return .small
     }
@@ -125,6 +129,8 @@ struct WidgetOptions: Codable, Equatable {
   var smartThingsLocation = ""
   var smartThingsHidden: [String] = []
   var smartThingsScenes = true
+  /// What an X feed widget leaves out, whether it loads images, and how often it reads.
+  var xFeed = XFeedOptions()
 
   private static let defaultLauncherItems = [
     LauncherItem(title: "Finder", target: "com.apple.finder"),
@@ -159,6 +165,7 @@ struct WidgetOptions: Codable, Equatable {
     smartThingsLocation = v(.smartThingsLocation, smartThingsLocation)
     smartThingsHidden = v(.smartThingsHidden, smartThingsHidden)
     smartThingsScenes = v(.smartThingsScenes, smartThingsScenes)
+    xFeed = v(.xFeed, xFeed)
   }
 }
 
@@ -370,6 +377,8 @@ struct AppSettings: Codable, Equatable {
   /// secret and tokens are in the keychain.
   var smartThingsClientID = ""
   var smartThingsRedirectURI = SmartThingsOAuth.defaultRedirectURI
+  /// The user's own X app (OAuth 2.0 Native App, PKCE, no secret); tokens are in the keychain.
+  var xClientID = ""
   /// Show each Mac notification banner across the dashboard for a moment.
   var notificationsEnabled = false
   /// Media widget files by slot id (uuidString).
@@ -446,6 +455,7 @@ struct AppSettings: Codable, Equatable {
     spotifyClientID = v(.spotifyClientID, spotifyClientID)
     smartThingsClientID = v(.smartThingsClientID, smartThingsClientID)
     smartThingsRedirectURI = v(.smartThingsRedirectURI, smartThingsRedirectURI)
+    xClientID = v(.xClientID, xClientID)
     notificationsEnabled = v(.notificationsEnabled, notificationsEnabled)
     mediaItems = v(.mediaItems, mediaItems)
     photoAlbums = v(.photoAlbums, photoAlbums)

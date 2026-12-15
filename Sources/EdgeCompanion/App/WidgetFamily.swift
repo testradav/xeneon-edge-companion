@@ -72,6 +72,7 @@ extension WidgetKind {
     case .stocks: return .finance
     case .homeTemperature: return .home
     case .smartThings: return .home
+    case .xFeed: return .news
     case .terminal: return .developer
     case .aiUsage: return .developer
     case .launcher: return .controls
@@ -102,6 +103,7 @@ extension WidgetKind {
     case .stocks: return tr("주식, 지수, 환율, 암호화폐 시세", "Stocks, indices, currencies and crypto")
     case .homeTemperature: return tr("단축어로 읽는 실내 온도", "Indoor temperature from a shortcut")
     case .smartThings: return tr("SmartThings 조명, 플러그, 도어락, 온도 조절기와 장면", "SmartThings lights, plugs, locks, thermostats and scenes")
+    case .xFeed: return tr("내 X 계정의 홈 타임라인 (X API, 사용한 만큼 요금)", "Your X account's home timeline (X API, pay-per-use)")
     case .terminal: return tr("전체 높이의 터미널", "A full-height terminal")
     case .aiUsage: return tr("Claude Code, Codex, Grok 사용 한도", "Claude Code, Codex and Grok usage limits")
     case .launcher: return tr("앱, 웹사이트, 명령 실행", "Opens apps, websites and commands")

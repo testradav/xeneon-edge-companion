@@ -21,6 +21,7 @@ struct TelemetryWidget: View {
     case .terminal, .clock, .launcher, .aiUsage, .timer, .volume, .sleep, .discord, .spotify, .homeTemperature, .web, .media, .spacer: EmptyView()
     case .stocks: EmptyView()
     case .smartThings: EmptyView()
+    case .xFeed: EmptyView()
     case .calendar: EmptyView()
     case .monitor, .temperatures, .chipClocks, .energy, .memoryPressure, .storage, .networkQuality, .activity, .batteryDetail, .diagnostics: EmptyView()
     }

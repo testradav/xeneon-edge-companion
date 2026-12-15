@@ -251,6 +251,7 @@ struct WidgetHost: View {
     case .stocks: StocksWidget(id: slot.id, size: slot.size, symbols: slot.options.stockSymbols)
     case .homeTemperature: HomeTemperatureWidget()
     case .smartThings: SmartThingsWidget(id: slot.id, options: slot.options)
+    case .xFeed: XFeedWidget(id: slot.id, options: slot.options.xFeed)
     case .calendar: CalendarWidget(id: slot.id, size: slot.size, hidden: slot.options.hiddenCalendars, model: .of(slot.id))
     case .web: WebWidget(address: slot.options.webURL, zoom: slot.options.webZoom, web: .of(slot.id))
     case .media: MediaWidget(slotID: slot.id)
