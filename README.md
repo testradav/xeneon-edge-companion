@@ -155,10 +155,10 @@ display mode, applies color presets and opens Settings.
 - Moving a finger scrolls. Holding briefly and then moving drags. Holding still right-clicks.
 - Swipe sideways on the dashboard to change pages. Widgets with dots at the bottom have their own
   pages; swipe on the widget or tap a dot.
-- Hold a dashboard widget for two seconds to turn it over to its settings: what it shows, its size,
-  column, row and page, or removing it. Small widgets grow to 2×2 meanwhile. Tap Done, or hold again, to turn
-  it back. Text is typed on the Mac's keyboard after touching the field. On the dashboard a shorter long
-  press right-clicks when the finger lifts.
+- Every dashboard widget has its bottom-right corner turned up like a page. Touch the corner and the
+  widget turns over to its settings at once: what it shows, its size, column, row and page, or removing it.
+  Small widgets grow to 2×2 meanwhile. Touch the corner of the settings, or tap Done, to turn it back.
+  Text is typed on the Mac's keyboard after touching the field.
 - Settings → Dashboard → Widget layout: drag a tile to any cell. The others stay where they are; only
   tiles in the way move, as little as possible. Click a tile to change its width and height, move it a
   cell at a time with the arrows, move it to another page or remove
@@ -260,7 +260,7 @@ size.
 
 The Transparency slider below the themes goes from solid to clear and is remembered for each theme;
 Default returns to the theme's own value. To change one widget only, click it in Settings → Dashboard
-or hold it on the Edge for two seconds; that value stays in every theme until you choose Same as theme.
+or touch its turned-up corner on the Edge; that value stays in every theme until you choose Same as theme.
 A card made clearer than the theme's own puts a soft halo behind its text. Terminals stay solid until
 you change the transparency, and a web page or a weather widget's sky covers its whole card.
 

@@ -30,6 +30,7 @@ struct WidgetSettingsSide: View {
     .background(shape.fill(Theme.surface))
     .clipShape(shape)
     .overlay(CardEdge(frame: Theme.cardFrame).equatable())
+    .overlay { TurnCorner { WidgetFlip.shared.close() } }
     .shadow(color: .black.opacity(0.4), radius: 24, y: 8)
   }
 
@@ -45,7 +46,8 @@ struct WidgetSettingsSide: View {
   private func scroll<Content: View>(@ViewBuilder content: () -> Content) -> some View {
     ScrollView(.vertical) {
       VStack(alignment: .leading, spacing: 20) { content() }
-        .padding(.bottom, 8)
+        // So the last settings scroll clear of the turned-up corner.
+        .padding(.bottom, PageCorner.leg(for: Theme.cardFrame.corners))
         .frame(maxWidth: 1000)
         .frame(maxWidth: .infinity)
     }
