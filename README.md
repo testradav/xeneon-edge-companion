@@ -58,8 +58,8 @@ dashboard. It is an unofficial project and not affiliated with Corsair.
   that a page keeps saving again is written to disk at most once a minute.
 - Photo and video widgets: a photo, GIF or video filling the card on an
   endless loop, muted and paused while the Edge is off. Tap to pause or resume. Or an album or
-  folder from Apple Photos, iCloud photos and shared albums included, as a slideshow; tap for the
-  next photo.
+  folder from Apple Photos, iCloud photos and shared albums included, as a slideshow; tap a photo
+  to go back, pause or skip, mark it a favorite, remove it from its album or hide it.
 - A sleep widget: keeps the Mac and its displays awake for 1, 4, 8 or 24 hours (like
   `caffeinate -d`), and swiping up on it then tapping puts the Mac to sleep.
 - A weather widget: current weather, the next hours and the coming days for a place you pick in
@@ -182,6 +182,10 @@ display mode, applies color presets and opens Settings.
   album after about five minutes, when the photo next changes. macOS gives apps only the system photo library: to use another
   `.photoslibrary`, open it in Photos and choose Settings → General → Use as System Photo Library.
   For iCloud photos, turn on iCloud Photos (and Shared Albums) in Photos → Settings → iCloud.
+  On the Edge, tapping a photo holds it and shows its date and album with back, pause and next,
+  Favorite, Remove and Hide. Remove takes the photo out of the album it came from (for a folder,
+  the album in it) and leaves it in the library; Hide moves it to Hidden in Photos. Both ask for a
+  second tap. Remove shows only for albums you made, and none of the three for shared albums.
 - Spotify widget: works as is with the Spotify app on this Mac, including volume. For devices,
   library, shuffle, repeat and volume on a Spotify Connect device, click its tile in the widget layout: create an app at developer.spotify.com/dashboard,
   add the redirect URI shown there (`http://127.0.0.1:47823/callback`), tick Web API, add your
@@ -350,9 +354,9 @@ MonitorControl.
 - Without the Codex CLI, the newest Codex session log is read for its `rate_limits` record only.
 - Grok usage comes from running `grok usage --json`; `~/.grok/auth.json` is never read.
 - Settings are stored in user defaults and logs in `~/Library/Logs/EdgeCompanion`.
-- Photos albums are read through Apple's PhotoKit only for widgets you give an album, and nothing
-  in the library is changed. macOS downloads photos that are only in iCloud as they come up. Only
-  the album's identifier and name are saved.
+- Photos albums are read through Apple's PhotoKit only for widgets you give an album. The library
+  changes only through the Favorite, Remove and Hide buttons on a photo. macOS downloads photos
+  that are only in iCloud as they come up. Only the album's identifier and name are saved.
 - The app isn't sandboxed, because SMC sensors, DDC and the touch controller need direct hardware
   access.
 - Some features use private macOS APIs (DDC through `IOAVService`, chip clocks through IOReport, hiding
