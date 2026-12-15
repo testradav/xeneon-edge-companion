@@ -366,6 +366,7 @@ import SwiftUI
     perform({ PhotosLibrary.setFavorite(favorite, frame.photo, done: $0) }) { [weak self] in
       guard let self else { return }
       if self.frame?.id == id { self.frame?.isFavorite = favorite }
+      (favorite ? PhotoSound.favorite : .unfavorite).play()
       self.say(favorite ? tr("즐겨찾기에 추가했어요", "Added to Favorites") : tr("즐겨찾기에서 뺐어요", "Removed from Favorites"))
     }
   }
@@ -376,6 +377,7 @@ import SwiftUI
     let photo = frame.photo
     let title = photo.album.localizedTitle ?? album?.title ?? ""
     perform({ PhotosLibrary.remove(photo, done: $0) }) { [weak self] in
+      PhotoSound.removed.play()
       self?.say(tr("\(title)에서 제거했어요", "Removed from \(title)"))
       self?.forget(photo)
     }
@@ -386,6 +388,7 @@ import SwiftUI
     guard let frame, !isChanging, !isLoading, PhotosLibrary.canEdit(frame.photo) else { return }
     let photo = frame.photo
     perform({ PhotosLibrary.hide(photo, done: $0) }) { [weak self] in
+      PhotoSound.hidden.play()
       self?.say(tr("가렸어요. 사진 앱의 가려진 항목에 있어요", "Hidden. It's in Hidden in Photos"))
       self?.forget(photo)
     }
@@ -403,6 +406,7 @@ import SwiftUI
       if error == nil {
         changed()
       } else {
+        PhotoSound.failed.play()
         self.say(tr("사진 앱에서 바꾸지 못했어요", "Photos couldn't make that change"), isError: true)
       }
     }
@@ -665,6 +669,7 @@ struct PhotoActions: View {
       action()
     } else {
       armed = edit
+      PhotoSound.askAgain.play()
     }
   }
 
@@ -684,6 +689,43 @@ extension PhotoActions.Subject {
     self.init(frameID: frame.id, date: frame.photo.asset.creationDate, album: frame.photo.album.localizedTitle ?? albumTitle,
               isFavorite: frame.isFavorite, canEdit: PhotosLibrary.canEdit(frame.photo), canRemove: PhotosLibrary.canRemove(frame.photo))
   }
+}
+
+/// Short sounds for the actions on a photo, all from the ones macOS ships. A change's sound plays
+/// once Photos has made it, so hearing it means it went through. Ping, Sosumi and Glass are left to
+/// the alarms and the timer.
+@MainActor enum PhotoSound {
+  case favorite, unfavorite, removed, hidden
+  /// The first tap on Remove or Hide, which asks for a second.
+  case askAgain
+  /// Photos didn't make the change.
+  case failed
+
+  func play() {
+    guard let sound = Self.sound(self) else { return }
+    // Started over, so a quick second action isn't silent while the first still plays.
+    sound.stop()
+    sound.play()
+  }
+
+  private static var loaded: [PhotoSound: NSSound] = [:]
+
+  private static func sound(_ kind: PhotoSound) -> NSSound? {
+    if let sound = loaded[kind] { return sound }
+    let sound: NSSound? = switch kind {
+    case .favorite: NSSound(named: "Hero")
+    case .unfavorite: NSSound(named: "Bottle")
+    // The Dock's poof: gone from this collection, not deleted.
+    case .removed: NSSound(contentsOf: systemSounds.appendingPathComponent("dock/poof item off dock.aif"), byReference: true) ?? NSSound(named: "Pop")
+    case .hidden: NSSound(named: "Blow")
+    case .askAgain: NSSound(named: "Tink")
+    case .failed: NSSound(named: "Basso")
+    }
+    loaded[kind] = sound
+    return sound
+  }
+
+  private static let systemSounds = URL(fileURLWithPath: "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds")
 }
 
 /// A round or pill button over a photo. One that can't be used now is dimmed and does nothing, but
