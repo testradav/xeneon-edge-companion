@@ -163,8 +163,12 @@ private struct TouchTab: View {
         Toggle(tr("다른 앱을 터치한 뒤 커서를 원래 자리로", "Return the cursor after touching other apps"), isOn: $store.settings.restoreCursorAfterTouch)
       }
       Section(tr("소리", "Sound")) {
-        Toggle(tr("터치할 때 소리", "Chirp on touch"), isOn: $store.settings.touchChirp.isOn)
+        Toggle(tr("터치할 때 소리", "Sound on touch"), isOn: $store.settings.touchChirp.isOn)
         if store.settings.touchChirp.isOn {
+          Picker(tr("종류", "Type"), selection: touchSound) {
+            ForEach(TouchChirp.Style.allCases, id: \.self) { Text($0.title).tag($0) }
+          }
+          .pickerStyle(.segmented)
           LabeledContent(tr("음량", "Volume")) {
             Slider(value: $store.settings.touchChirp.volume, in: 0.1 ... 1)
               .frame(width: 220)
@@ -186,6 +190,17 @@ private struct TouchTab: View {
     .formStyle(.grouped)
   }
 
+  /// Choosing a sound plays it once, so they are easy to compare. The player takes the new setting
+  /// before it plays: both go through its queue, the setting first.
+  private var touchSound: Binding<TouchChirp.Style> {
+    Binding {
+      store.settings.touchChirp.style
+    } set: { style in
+      store.settings.touchChirp.style = style
+      TouchChirpPlayer.shared.play()
+    }
+  }
+
   private var status: String {
     switch touch.availability {
     case .disabled: return tr("꺼짐", "Off")
@@ -196,6 +211,20 @@ private struct TouchTab: View {
     case .waiting: return tr("장치를 기다리는 중", "Waiting for the device")
     case .active: return tr("동작 중", "Active")
     case let .failed(msg): return tr("오류", "Error") + ": \(msg)"
+    }
+  }
+}
+
+extension TouchChirp.Style {
+  var title: String {
+    switch self {
+    case .tap: return tr("톡", "Tap")
+    case .tick: return tr("틱", "Tick")
+    case .click: return tr("딸깍", "Click")
+    case .pop: return tr("뽁", "Pop")
+    case .wood: return tr("나무", "Wood")
+    case .glass: return tr("유리", "Glass")
+    case .chirp: return tr("새소리", "Chirp")
     }
   }
 }
