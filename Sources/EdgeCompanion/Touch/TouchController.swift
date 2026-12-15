@@ -45,6 +45,12 @@ final class TouchController: ObservableObject {
   private let stateLock = NSLock()
   private var mapper: CoordinateMapper?
   private var pendingConfig: GestureConfig?
+  /// The user's long-press setting, which `skipsLongPress` can turn off for one touch.
+  private var longPressRightClick = true
+  /// Set on the main thread when a touch lands on a widget's open settings: a finger resting there
+  /// should still scroll or tap, and nothing there has a context menu. The engine only long-presses
+  /// half a second in, long after the main thread has seen the touch begin.
+  private var skipsLongPress = false
   private var reportCount = 0
   private var rateWindowStart: TimeInterval = 0
   private var probing = false
@@ -145,10 +151,7 @@ final class TouchController: ObservableObject {
 
   private func hidReport(_ report: TouchReport, maxX: Double, maxY: Double, time: TimeInterval) {
     stateLock.lock()
-    if let cfg = pendingConfig {
-      engine.config = cfg
-      pendingConfig = nil
-    }
+    syncConfig()
     guard var m = mapper else {
       stateLock.unlock()
       return
@@ -171,9 +174,22 @@ final class TouchController: ObservableObject {
   }
 
   private func hidTick(_ time: TimeInterval) {
+    stateLock.lock()
+    syncConfig()
+    stateLock.unlock()
     let actions = engine.tick(now: time)
     if !engine.needsTick { hid.setTicking(false) }
     dispatch(actions)
+  }
+
+  /// Takes up new settings and this touch's long press. Holding `stateLock`.
+  private func syncConfig() {
+    if let cfg = pendingConfig {
+      engine.config = cfg
+      longPressRightClick = cfg.longPressRightClick
+      pendingConfig = nil
+    }
+    engine.config.longPressRightClick = longPressRightClick && !skipsLongPress
   }
 
   private func hidReset() {
@@ -229,6 +245,11 @@ final class TouchController: ObservableObject {
         } else {
           currentTarget = Permissions.canPostEvents ? .system : nil
         }
+        var onSettings = false
+        if case let .panel(window) = currentTarget { onSettings = panelSink.isOnOpenSettings(p, in: window) }
+        stateLock.lock()
+        skipsLongPress = onSettings
+        stateLock.unlock()
         batch.append(action)
       case let .momentum(_, _, _, phase):
         if phase == .began || currentTarget != nil {

@@ -178,7 +178,7 @@ struct PageGrid: View {
             // Below all the widgets: cast over a neighbour it would dirty that one's edge.
             CardShadow(frame: Theme.cardFrame).equatable()
               .frame(width: floor(frame.width), height: floor(frame.height))
-              .modifier(CardSide(angle: turned ? 180 : 0))
+              .modifier(UnderSettings(turned: turned))
               .offset(x: floor(frame.minX), y: floor(frame.minY))
               .zIndex(-1)
           }
@@ -189,20 +189,20 @@ struct PageGrid: View {
             .overlay { if slot.kind != .spacer { CardEdge(frame: Theme.cardFrame).equatable() } }
             .overlay { if !slot.kind.alarmMetrics.isEmpty { AlarmEdge(slotID: slot.id) } }
             .overlay { if slot.kind != .spacer { TurnCorner { flip.toggle(slot) } } }
-            // Turned over, the widget stays in place behind its settings, so it keeps its state.
-            .modifier(CardSide(angle: turned ? 180 : 0))
+            // Turned over, the widget stays in place under its settings, so it keeps its state.
+            .modifier(UnderSettings(turned: turned))
             .allowsHitTesting(!turned)
             .offset(x: floor(frame.minX), y: floor(frame.minY))
             .zIndex(turned ? 1 : 0)
         }
         if let p = placements.first(where: { page.slots[$0.index].id == flip.slotID }) {
           let slot = page.slots[p.index]
-          let frame = cells.frame(WidgetFlip.settingsPlacement(of: p).oriented(orientation))
+          let frame = Self.drawn(cells.frame(WidgetFlip.settingsPlacement(of: p).oriented(orientation)))
           WidgetSettingsSide(slot: slot)
-            .frame(width: floor(frame.width), height: floor(frame.height))
-            .offset(x: floor(frame.minX), y: floor(frame.minY))
+            .frame(width: frame.width, height: frame.height)
+            .offset(x: frame.minX, y: frame.minY)
             .id(slot.id)
-            .transition(.settingsSide(widget: cells.frame(p.oriented(orientation)), settings: frame))
+            .transition(SettingsTurn(widget: Self.drawn(cells.frame(p.oriented(orientation))), settings: frame))
             .zIndex(2)
         }
       }
@@ -212,6 +212,11 @@ struct PageGrid: View {
       .onChange(of: geo.size) { _, size in flip.show(page, gridSize: size, orientation: orientation) }
       .onChange(of: orientation) { _, orientation in flip.show(page, gridSize: geo.size, orientation: orientation) }
     }
+  }
+
+  /// A cell's frame as it is drawn, on whole points.
+  private static func drawn(_ frame: CGRect) -> CGRect {
+    CGRect(x: floor(frame.minX), y: floor(frame.minY), width: floor(frame.width), height: floor(frame.height))
   }
 }
 

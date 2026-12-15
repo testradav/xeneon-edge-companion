@@ -3,7 +3,7 @@ import EdgeCore
 import SwiftUI
 
 /// Which widget is turned over to its settings. Touching a widget's turned-up bottom-right corner turns
-/// it at once, and touching that of its settings, or Done, turns it back.
+/// its page at once, like a book's, uncovering the settings; touching theirs, or Done, turns them away.
 final class WidgetFlip: ObservableObject {
   static let shared = WidgetFlip()
 
@@ -13,7 +13,9 @@ final class WidgetFlip: ObservableObject {
   private var gridSize: CGSize = .zero
   private var orientation = EdgeCore.GridLayout.Orientation.landscape
 
-  private static let turn = Animation.easeInOut(duration: 0.5)
+  /// How long a page takes to turn.
+  static let duration = 0.7
+  private static let turn = Animation.easeInOut(duration: duration)
 
   /// Room for the settings whatever the widget's own size: a single cell is too small for fingers.
   static func settingsPlacement(of p: EdgeCore.GridLayout.Placement) -> EdgeCore.GridLayout.Placement { p.grown(to: .large) }
@@ -92,67 +94,20 @@ final class WidgetFlip: ObservableObject {
   }
 }
 
-/// One side of a turning card: rotated about its vertical axis and gone once it faces away.
-struct CardSide: ViewModifier, Animatable {
-  /// Degrees; 0 faces the viewer.
-  var angle: Double
-  var anchor: UnitPoint = .center
-
-  var animatableData: Double {
-    get { angle }
-    set { angle = newValue }
-  }
-
-  func body(content: Content) -> some View {
-    content
-      .opacity(abs(angle) < 90 ? 1 : 0)
-      .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), anchor: anchor, perspective: 0.2)
-  }
-}
-
-/// The settings side, which grows out of the widget's own frame while it turns to face the viewer.
-/// Its content is already offset to `settings`, so it turns about that frame's centre, not its own.
-private struct SettingsSideTurn: ViewModifier, Animatable {
-  /// 0 is the back of the widget, 1 the settings in place.
-  var progress: Double
-  let widget: CGRect
-  let settings: CGRect
-
-  var animatableData: Double {
-    get { progress }
-    set { progress = newValue }
-  }
-
-  func body(content: Content) -> some View {
-    let center = UnitPoint(x: settings.midX / max(settings.width, 1), y: settings.midY / max(settings.height, 1))
-    content
-      .modifier(CardSide(angle: (progress - 1) * 180, anchor: center))
-      .scaleEffect(x: between(widget.width / max(settings.width, 1), 1), y: between(widget.height / max(settings.height, 1), 1), anchor: center)
-      .offset(x: between(widget.midX - settings.midX, 0), y: between(widget.midY - settings.midY, 0))
-  }
-
-  private func between(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * progress }
-}
-
-extension AnyTransition {
-  static func settingsSide(widget: CGRect, settings: CGRect) -> AnyTransition {
-    .modifier(active: SettingsSideTurn(progress: 0, widget: widget, settings: settings),
-              identity: SettingsSideTurn(progress: 1, widget: widget, settings: settings))
-  }
-}
-
 // MARK: - The turned-up corner
 
 /// A card's bottom-right corner, turned up like a page's. Touches on the Edge turn the card as the
 /// finger lands, in `WidgetFlip.touchCorner`; this takes clicks, over the same area.
 struct TurnCorner: View {
   let action: () -> Void
+  @Environment(\.pageTurning) private var turning
 
   var body: some View {
     let corners = Theme.cardFrame.corners
     let reach = PageCorner.reach(for: corners)
     CornerFold(corners: corners, page: Theme.surface, ink: Theme.ink)
       .equatable()
+      .opacity(turning ? 0 : 1)
       .overlay(alignment: .bottomTrailing) {
         Color.clear
           .frame(width: reach, height: reach)
@@ -174,8 +129,8 @@ private struct CornerReach: Shape {
   }
 }
 
-/// The corner of the card folded back over its face along a 45° crease, uncovering a little of the
-/// page underneath. Drawn over the whole card, so the fold keeps the theme's corner shape.
+/// The corner of the card folded back over its face, uncovering a little of the page underneath.
+/// Drawn over the whole card, so the fold keeps the theme's corner shape.
 struct CornerFold: View, Equatable {
   let corners: CardFrame.Corners
   /// The page underneath: the settings, or the widget seen from its settings.
@@ -185,42 +140,207 @@ struct CornerFold: View, Equatable {
   var body: some View {
     let leg = CGFloat(PageCorner.leg(for: corners))
     Canvas { ctx, size in
-      let w = size.width, h = size.height
-      guard w > leg * 2, h > leg * 2 else { return }
-      let card = CardShape(corners).path(in: CGRect(origin: .zero, size: size))
-      ctx.clip(to: card)
-
-      // The crease runs from (w - leg, h) to (w, h - leg); the paper beyond it is turned up.
-      let corner = Path { p in
-        p.move(to: CGPoint(x: w - leg, y: h))
-        p.addLine(to: CGPoint(x: w + 1, y: h + 1))
-        p.addLine(to: CGPoint(x: w, y: h - leg))
-        p.closeSubpath()
-      }
-      let uncovered = card.intersection(corner)
-      // Folded over the crease x + y = c, the corner lands on its own mirror image.
-      let c = w + h - leg
-      let flap = uncovered.applying(CGAffineTransform(a: 0, b: -1, c: -1, d: 0, tx: c, ty: c))
-      let crease = CGPoint(x: w - leg / 2, y: h - leg / 2)
-      let tip = CGPoint(x: w - leg, y: h - leg)
-      let bottom = CGPoint(x: w, y: h)
-
-      // The page underneath, in the flap's shadow along the crease.
-      ctx.fill(uncovered, with: .color(page))
-      ctx.fill(uncovered, with: .linearGradient(Gradient(colors: [.black.opacity(0.45), .black.opacity(0.08)]),
-                                                startPoint: crease, endPoint: bottom))
-
-      // The flap lifts off the face: its shadow falls back toward the middle of the card.
-      var lifted = ctx
-      lifted.addFilter(.shadow(color: .black.opacity(0.5), radius: 5, x: -2, y: -2, options: .shadowOnly))
-      lifted.fill(flap, with: .color(.black))
-
-      // The back of the paper, brightest where it curls over the crease.
-      ctx.fill(flap, with: .color(page))
-      ctx.fill(flap, with: .linearGradient(Gradient(colors: [ink.opacity(0.30), ink.opacity(0.12)]),
-                                           startPoint: crease, endPoint: tip))
-      ctx.stroke(flap, with: .color(ink.opacity(0.22)), lineWidth: 1)
+      guard size.width > leg * 2, size.height > leg * 2 else { return }
+      PageFold(corners: corners, in: CGRect(origin: .zero, size: size), leg: leg)
+        .draw(in: ctx, paper: page, ink: ink, under: page)
     }
     .allowsHitTesting(false)
   }
+}
+
+/// A page with its bottom-right corner folded back over its face along a 45° crease, `leg` in from
+/// the corner along both edges. The resting fold and the turning page both draw with it, so a turn
+/// starts from the fold exactly as it rests.
+struct PageFold {
+  let card: Path
+  let rect: CGRect
+  let leg: CGFloat
+
+  init(corners: CardFrame.Corners, in rect: CGRect, leg: CGFloat) {
+    card = CardShape(corners).path(in: rect)
+    self.rect = rect
+    self.leg = leg
+  }
+
+  /// The page as `leg` grows from its resting fold, at `t` from 0 to 1, until it has turned right off.
+  static func turning(_ t: Double, corners: CardFrame.Corners, in rect: CGRect) -> PageFold {
+    let rest = CGFloat(PageCorner.leg(for: corners)), gone = rect.width + rect.height
+    return PageFold(corners: corners, in: rect, leg: rest + (gone - rest) * CGFloat(min(max(t, 0), 1)))
+  }
+
+  /// Points on the crease have this x + y.
+  private var crease: CGFloat { rect.maxX + rect.maxY - leg }
+
+  /// Everything on the corner's side of the crease.
+  private var beyond: Path {
+    let c = crease, margin: CGFloat = 50
+    return Path { p in
+      p.move(to: CGPoint(x: c - (rect.maxY + margin), y: rect.maxY + margin))
+      p.addLine(to: CGPoint(x: rect.maxX + margin, y: rect.maxY + margin))
+      p.addLine(to: CGPoint(x: rect.maxX + margin, y: c - (rect.maxX + margin)))
+      p.closeSubpath()
+    }
+  }
+
+  /// Where the page is turned up, uncovering what lies under it.
+  var uncovered: Path { card.intersection(beyond) }
+  /// Where the page still lies flat.
+  var flat: Path { card.subtracting(beyond) }
+
+  /// The turned-up part: the back of the paper, folded over the crease, and the shadows it casts.
+  /// `under` fills what it uncovers, where nothing else is drawn there.
+  func draw(in context: GraphicsContext, paper: Color, ink: Color, under: Color?) {
+    var ctx = context
+    ctx.clip(to: card)
+    let uncovered = self.uncovered
+    // Folded over the crease x + y = c, the corner lands on its own mirror image.
+    let c = crease
+    let flap = uncovered.applying(CGAffineTransform(a: 0, b: -1, c: -1, d: 0, tx: c, ty: c))
+    let onCrease = CGPoint(x: rect.maxX - leg / 2, y: rect.maxY - leg / 2)
+    let tip = CGPoint(x: rect.maxX - leg, y: rect.maxY - leg)
+
+    // What it uncovers, in its shadow along the crease.
+    if let under { ctx.fill(uncovered, with: .color(under)) }
+    ctx.fill(uncovered, with: .linearGradient(Gradient(colors: [.black.opacity(0.45), .black.opacity(0)]),
+                                              startPoint: onCrease, endPoint: CGPoint(x: onCrease.x + 18, y: onCrease.y + 18)))
+
+    // Its shadow on the page falls back toward the middle; a larger flap stands further off.
+    let lift = min(max(leg / 36, 1), 3)
+    var lifted = ctx
+    lifted.addFilter(.shadow(color: .black.opacity(0.5), radius: 5 * lift, x: -2 * lift, y: -2 * lift, options: .shadowOnly))
+    lifted.fill(flap, with: .color(.black))
+
+    // The back of the paper, catching the light in a band just past the crease, where it curls over.
+    // The band keeps its width in points however far the page has turned.
+    let across = max(leg / 2.squareRoot(), 1)
+    let curl = Gradient(stops: [
+      .init(color: ink.opacity(0.14), location: 0),
+      .init(color: ink.opacity(0.34), location: min(10 / across, 0.3)),
+      .init(color: ink.opacity(0.20), location: min(40 / across, 0.6)),
+      .init(color: ink.opacity(0.12), location: 1),
+    ])
+    ctx.fill(flap, with: .color(paper))
+    ctx.fill(flap, with: .linearGradient(curl, startPoint: onCrease, endPoint: tip))
+    ctx.stroke(flap, with: .color(ink.opacity(0.22)), lineWidth: 1)
+  }
+}
+
+// MARK: - Turning the page
+
+private struct PageTurningKey: EnvironmentKey {
+  static let defaultValue = false
+}
+
+extension EnvironmentValues {
+  /// While the page is turning, the turning page stands in for its resting fold.
+  var pageTurning: Bool {
+    get { self[PageTurningKey.self] }
+    set { self[PageTurningKey.self] = newValue }
+  }
+}
+
+/// Hides a widget once its settings cover it, and shows it again the moment they start to turn away.
+struct UnderSettings: ViewModifier {
+  let turned: Bool
+
+  func body(content: Content) -> some View {
+    content.animation(turned ? .linear(duration: 0.05).delay(WidgetFlip.duration) : nil) { $0.opacity(turned ? 0 : 1) }
+  }
+}
+
+/// The settings arriving and leaving like a book's pages turned from the bottom-right corner. Opening,
+/// the widget's page turns up from its corner and off, uncovering the settings, which then spread to
+/// their full size. Closing, the settings' own page turns off the same way, uncovering the widget.
+struct SettingsTurn: Transition {
+  /// The widget's frame and that of its settings, where they are drawn on the page.
+  let widget: CGRect
+  let settings: CGRect
+
+  func body(content: Content, phase: TransitionPhase) -> some View {
+    content.modifier(PageTurn(open: phase == .willAppear ? 0 : 1, away: phase == .didDisappear ? 1 : 0,
+                              widget: widget.offsetBy(dx: -settings.minX, dy: -settings.minY), settings: settings))
+  }
+}
+
+private struct PageTurn: ViewModifier, Animatable {
+  /// 0 while the widget's page lies over the settings, 1 once they are open at full size.
+  var open: Double
+  /// 0 while the settings lie open, 1 once their page has turned off.
+  var away: Double
+  /// The widget, in the settings' own coordinates.
+  let widget: CGRect
+  let settings: CGRect
+
+  var animatableData: AnimatablePair<Double, Double> {
+    get { AnimatablePair(open, away) }
+    set { (open, away) = (newValue.first, newValue.second) }
+  }
+
+  private var bounds: CGRect { CGRect(origin: .zero, size: settings.size) }
+  /// Whether the settings are larger than the widget, and so spread once its page is off.
+  private var spreads: Bool { abs(widget.width - bounds.width) > 1 || abs(widget.height - bounds.height) > 1 }
+  /// Of `open`, how much goes to turning the widget's page; the rest spreads the settings.
+  private var turnShare: Double { spreads ? 0.7 : 1 }
+  private var turned: Double { min(open / turnShare, 1) }
+  private var spread: Double {
+    guard spreads else { return 1 }
+    let t = max((open - turnShare) / (1 - turnShare), 0)
+    return t * t * (3 - 2 * t)
+  }
+
+  /// Where the settings show while they spread.
+  private var openRect: CGRect {
+    func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * CGFloat(spread) }
+    return CGRect(x: mix(widget.minX, bounds.minX), y: mix(widget.minY, bounds.minY),
+                  width: mix(widget.width, bounds.width), height: mix(widget.height, bounds.height))
+  }
+
+  func body(content: Content) -> some View {
+    let corners = Theme.cardFrame.corners
+    let widgetPage = turned < 1 ? PageFold.turning(turned, corners: corners, in: widget) : nil
+    let settingsPage = away > 0 ? PageFold.turning(away, corners: corners, in: bounds) : nil
+    let paper = Theme.surface, ink = Theme.ink
+    // The settings rest under the widget's page, so they cast no shadow until it is off.
+    let rise = spreads ? spread : turned * turned * turned
+    content
+      .environment(\.pageTurning, open < 1 || away > 0)
+      .mask(alignment: .topLeading) {
+        TurnMask(shown: shown(widgetPage, settingsPage, corners: corners))
+          .frame(width: settings.width, height: settings.height)
+          .offset(x: settings.minX, y: settings.minY)
+      }
+      .overlay(alignment: .topLeading) {
+        if widgetPage != nil || settingsPage != nil {
+          Canvas { ctx, _ in
+            widgetPage?.draw(in: ctx, paper: paper, ink: ink, under: nil)
+            settingsPage?.draw(in: ctx, paper: paper, ink: ink, under: nil)
+          }
+          .frame(width: settings.width, height: settings.height)
+          .offset(x: settings.minX, y: settings.minY)
+          .allowsHitTesting(false)
+        }
+      }
+      .shadow(color: .black.opacity(0.4 * rise * (1 - away)), radius: 24, y: 8)
+  }
+
+  /// What of the settings shows, in their own coordinates; nil when all of it does.
+  private func shown(_ widgetPage: PageFold?, _ settingsPage: PageFold?, corners: CardFrame.Corners) -> Path? {
+    var path: Path?
+    if let widgetPage {
+      path = widgetPage.uncovered
+    } else if open < 1 {
+      path = CardShape(corners).path(in: openRect)
+    }
+    if let settingsPage {
+      path = path.map { $0.intersection(settingsPage.flat) } ?? settingsPage.flat
+    }
+    return path
+  }
+}
+
+/// `shown`, or everything with room for fittings that stand out of the card.
+private struct TurnMask: Shape {
+  let shown: Path?
+
+  func path(in rect: CGRect) -> Path { shown ?? Path(rect.insetBy(dx: -80, dy: -80)) }
 }

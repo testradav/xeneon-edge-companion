@@ -12,6 +12,9 @@ final class PanelEventSink {
   private var scrollStart: CGPoint = .zero
   /// This touch landed on a widget's turned-up corner and turned it over; the rest of it does nothing.
   private var turnedWidget = false
+  /// A drag on a widget's open settings, which scrolls them: nothing there is dragged, and a finger
+  /// that rests a moment before moving should still scroll. The last point, and whether it has moved.
+  private var settingsDrag: (last: CGPoint, moved: Bool)?
 
   func handle(_ actions: [GestureAction], in window: NSWindow) {
     self.window = window
@@ -28,9 +31,21 @@ final class PanelEventSink {
         }
       case .touchEnded:
         turnedWidget = false
+        settingsDrag = nil
       case .pointerDown where turnedWidget, .pointerDrag where turnedWidget, .pointerUp where turnedWidget,
            .click where turnedWidget, .rightClick where turnedWidget, .scroll where turnedWidget:
         break
+      case let .pointerDown(p, _) where isOnOpenSettings(p, in: window):
+        settingsDrag = (p, false)
+        scrollTarget = hitView(at: p, in: window)
+      case let .pointerDrag(p) where settingsDrag != nil:
+        guard let drag = settingsDrag, p != drag.last else { break }
+        scroll(dx: p.x - drag.last.x, dy: p.y - drag.last.y, scrollPhase: drag.moved ? .changed : .began, momentumPhase: nil, at: p)
+        settingsDrag = (p, true)
+      case let .pointerUp(p, _) where settingsDrag != nil:
+        if settingsDrag?.moved == true { scroll(dx: 0, dy: 0, scrollPhase: .ended, momentumPhase: nil, at: p) }
+        settingsDrag = nil
+        scrollTarget = nil
       case let .pointerDown(p, count):
         post(.leftMouseDown, at: p, clickCount: count, in: window)
       case let .pointerDrag(p):
@@ -58,6 +73,11 @@ final class PanelEventSink {
         if phase == .ended { scrollTarget = nil }
       }
     }
+  }
+
+  /// Whether `p`, a global Quartz point, is on a widget's open settings.
+  func isOnOpenSettings(_ p: CGPoint, in window: NSWindow) -> Bool {
+    window is KioskPanel && WidgetFlip.shared.covers(dashboardPoint(p, in: window))
   }
 
   // MARK: - Helpers

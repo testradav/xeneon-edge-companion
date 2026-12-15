@@ -31,7 +31,7 @@ struct WidgetSettingsSide: View {
     .clipShape(shape)
     .overlay(CardEdge(frame: Theme.cardFrame).equatable())
     .overlay { TurnCorner { WidgetFlip.shared.close() } }
-    .shadow(color: .black.opacity(0.4), radius: 24, y: 8)
+    // Its shadow comes with it as its page turns, in SettingsTurn.
   }
 
   private var header: some View {
@@ -52,6 +52,13 @@ struct WidgetSettingsSide: View {
         .frame(maxWidth: .infinity)
     }
     .scrollIndicators(.visible)
+    .scrollIndicatorsFlash(onAppear: true)
+    // Settings that go on below fade into the edge; the last ones scroll clear of it.
+    .overlay(alignment: .bottom) {
+      LinearGradient(colors: [Theme.surface.opacity(0), Theme.surface], startPoint: .top, endPoint: .bottom)
+        .frame(height: 24)
+        .allowsHitTesting(false)
+    }
   }
 }
 
