@@ -125,6 +125,8 @@ struct WidgetOptions: Codable, Equatable {
   var smartThingsLocation = ""
   var smartThingsHidden: [String] = []
   var smartThingsScenes = true
+  /// What an X feed widget leaves out, whether it loads images, and how often it reads.
+  var xFeed = XFeedOptions()
 
   private static let defaultLauncherItems = [
     LauncherItem(title: "Finder", target: "com.apple.finder"),
@@ -159,6 +161,7 @@ struct WidgetOptions: Codable, Equatable {
     smartThingsLocation = v(.smartThingsLocation, smartThingsLocation)
     smartThingsHidden = v(.smartThingsHidden, smartThingsHidden)
     smartThingsScenes = v(.smartThingsScenes, smartThingsScenes)
+    xFeed = v(.xFeed, xFeed)
   }
 }
 
@@ -370,6 +373,8 @@ struct AppSettings: Codable, Equatable {
   /// secret and tokens are in the keychain.
   var smartThingsClientID = ""
   var smartThingsRedirectURI = SmartThingsOAuth.defaultRedirectURI
+  /// The user's own X app (OAuth 2.0 Native App, PKCE, no secret); tokens are in the keychain.
+  var xClientID = ""
   /// Show each Mac notification banner across the dashboard for a moment.
   var notificationsEnabled = false
   /// Media widget files by slot id (uuidString).
@@ -446,6 +451,7 @@ struct AppSettings: Codable, Equatable {
     spotifyClientID = v(.spotifyClientID, spotifyClientID)
     smartThingsClientID = v(.smartThingsClientID, smartThingsClientID)
     smartThingsRedirectURI = v(.smartThingsRedirectURI, smartThingsRedirectURI)
+    xClientID = v(.xClientID, xClientID)
     notificationsEnabled = v(.notificationsEnabled, notificationsEnabled)
     mediaItems = v(.mediaItems, mediaItems)
     photoAlbums = v(.photoAlbums, photoAlbums)
