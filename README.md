@@ -194,6 +194,9 @@ display mode, applies color presets and opens Settings.
   Favorite, Remove and Hide. Remove takes the photo out of the album it came from (for a folder,
   the album in it) and leaves it in the library; Hide moves it to Hidden in Photos. Both ask for a
   second tap. Remove shows only for albums you made, and none of the three for shared albums.
+  Each change plays a short macOS sound once Photos has made it: Hero for a new favorite, Bottle
+  when one is taken off, the Dock's poof for Remove and Blow for Hide. Tink asks for the second tap,
+  and Basso means Photos refused the change.
 - Spotify widget: works as is with the Spotify app on this Mac, including volume. For devices,
   library, shuffle, repeat and volume on a Spotify Connect device, click its tile in the widget layout: create an app at developer.spotify.com/dashboard,
   add the redirect URI shown there (`http://127.0.0.1:47823/callback`), tick Web API, add your
