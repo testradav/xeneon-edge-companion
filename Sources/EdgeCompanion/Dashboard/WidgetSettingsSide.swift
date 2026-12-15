@@ -29,8 +29,9 @@ struct WidgetSettingsSide: View {
     // Opaque: in themes with see-through cards the neighbours it covers would show.
     .background(shape.fill(Theme.surface))
     .clipShape(shape)
+    // Under the card's edge, which goes on round the corner.
+    .overlay { CloseCorner { WidgetFlip.shared.close() } }
     .overlay(CardEdge(frame: Theme.cardFrame).equatable())
-    .overlay { TurnCorner { WidgetFlip.shared.close() } }
     // Its shadow comes with it as its page turns, in SettingsTurn.
   }
 
@@ -46,8 +47,8 @@ struct WidgetSettingsSide: View {
   private func scroll<Content: View>(@ViewBuilder content: () -> Content) -> some View {
     ScrollView(.vertical) {
       VStack(alignment: .leading, spacing: 20) { content() }
-        // So the last settings scroll clear of the turned-up corner.
-        .padding(.bottom, PageCorner.leg(for: Theme.cardFrame.corners))
+        // So the last settings scroll clear of the close tab in the corner.
+        .padding(.bottom, PageCorner.reach(for: Theme.cardFrame.corners))
         // So a finger scrolls them wherever it lands.
         .background(alignment: .topLeading) { SettingsScrollAnchor().frame(width: 1, height: 1) }
         .frame(maxWidth: 1000)
