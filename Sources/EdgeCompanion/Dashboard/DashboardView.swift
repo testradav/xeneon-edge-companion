@@ -188,6 +188,7 @@ struct PageGrid: View {
             .clipped()
             .overlay { if slot.kind != .spacer { CardEdge(frame: Theme.cardFrame).equatable() } }
             .overlay { if !slot.kind.alarmMetrics.isEmpty { AlarmEdge(slotID: slot.id) } }
+            .overlay { if slot.kind != .spacer { TurnCorner { flip.toggle(slot) } } }
             // Turned over, the widget stays in place behind its settings, so it keeps its state.
             .modifier(CardSide(angle: turned ? 180 : 0))
             .allowsHitTesting(!turned)

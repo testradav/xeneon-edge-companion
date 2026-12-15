@@ -201,64 +201,6 @@ import Testing
     #expect(g.handle(down: false, point: p(80, 50), time: 0.8) == [.touchEnded])
   }
 
-  /// Feeds a finger resting near `point`, sampled every 10 ms, and returns what it caused with the times.
-  private func rest(_ g: inout GestureEngine, at point: CGPoint, from start: Double = 0, to end: Double) -> [(Double, GestureAction)] {
-    var out: [(Double, GestureAction)] = []
-    for i in Int(start * 100) ... Int(end * 100) {
-      let t = Double(i) / 100
-      out += g.handle(down: true, point: point, time: t).map { (t, $0) }
-      out += g.tick(now: t + 0.005).map { (t, $0) }
-    }
-    return out
-  }
-
-  @Test func restingTwoSecondsHoldsOnceAfterTheRightClick() {
-    var g = GestureEngine()
-    let out = rest(&g, at: p(50, 50), to: 4)
-    #expect(out.map(\.1) == [.touchBegan(p(50, 50)), .rightClick(p(50, 50)), .hold(p(50, 50))])
-    #expect(abs((out.last?.0 ?? 0) - 2) < 0.02)
-    #expect(g.handle(down: false, point: p(50, 50), time: 4.1) == [.touchEnded])
-  }
-
-  @Test func liftingBeforeTwoSecondsIsNoHold() {
-    var g = GestureEngine()
-    #expect(!rest(&g, at: p(50, 50), to: 1.9).contains { $0.1 == .hold(p(50, 50)) })
-    #expect(g.handle(down: false, point: p(50, 50), time: 1.95) == [.touchEnded])
-    #expect(g.tick(now: 2.5).isEmpty)
-  }
-
-  @Test func driftingIsStillAHoldButMovingAwayIsNot() {
-    var g = GestureEngine()
-    _ = rest(&g, at: p(50, 50), to: 1)
-    #expect(rest(&g, at: p(70, 50), from: 1.01, to: 2.5).map(\.1) == [.hold(p(50, 50))])
-    _ = g.handle(down: false, point: p(70, 50), time: 2.6)
-
-    g = GestureEngine()
-    _ = rest(&g, at: p(50, 50), to: 1)
-    #expect(rest(&g, at: p(100, 50), from: 1.01, to: 3).isEmpty)
-  }
-
-  /// Without the right-click, touches on other apps can still click or drag after resting.
-  @Test func holdLeavesTheTouchAloneWithoutRightClick() {
-    var cfg = GestureConfig()
-    cfg.longPressRightClick = false
-    var g = GestureEngine(config: cfg)
-    #expect(rest(&g, at: p(50, 50), to: 3).map(\.1) == [.touchBegan(p(50, 50)), .hold(p(50, 50))])
-    #expect(g.handle(down: false, point: p(50, 50), time: 3.1) == [.click(p(50, 50), clickCount: 1), .touchEnded])
-  }
-
-  @Test func scrollingAndDraggingNeverHold() {
-    var g = GestureEngine()
-    _ = g.handle(down: true, point: p(50, 50), time: 0)
-    _ = g.handle(down: true, point: p(50, 90), time: 0.05)
-    #expect(rest(&g, at: p(50, 90), from: 0.06, to: 3).isEmpty)
-
-    g = GestureEngine()
-    _ = g.handle(down: true, point: p(50, 50), time: 0)
-    _ = g.handle(down: true, point: p(90, 50), time: 0.4)
-    #expect(rest(&g, at: p(90, 50), from: 0.41, to: 3).isEmpty)
-  }
-
   @Test func watchdogReleasesDragWithoutClick() {
     var cfg = GestureConfig()
     cfg.horizontalMoveDrags = true

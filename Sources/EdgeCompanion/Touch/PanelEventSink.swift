@@ -10,10 +10,7 @@ final class PanelEventSink {
   /// Total finger travel of the current scroll, to recognise page swipes on the dashboard.
   private var scrollTravel: (dx: Double, dy: Double) = (0, 0)
   private var scrollStart: CGPoint = .zero
-  /// A long press right-clicks on the lift, not while the finger is down: held on, it turns the
-  /// widget over instead, and a context menu would already be in the way.
-  private var pendingRightClick: CGPoint?
-  /// This touch turned a widget over; the rest of it does nothing.
+  /// This touch landed on a widget's turned-up corner and turned it over; the rest of it does nothing.
   private var turnedWidget = false
 
   func handle(_ actions: [GestureAction], in window: NSWindow) {
@@ -21,21 +18,18 @@ final class PanelEventSink {
     for action in actions {
       switch action {
       case let .touchBegan(p):
-        pendingRightClick = nil
-        turnedWidget = false
-        prepareFocus(at: p, in: window)
-      case .touchEnded:
-        if let p = pendingRightClick {
-          post(.rightMouseDown, at: p, clickCount: 1, in: window)
-          post(.rightMouseUp, at: p, clickCount: 1, in: window)
+        // Turned as the finger lands, not on the lift.
+        turnedWidget = window is KioskPanel && WidgetFlip.shared.touchCorner(at: dashboardPoint(p, in: window))
+        if turnedWidget {
+          // Or the momentum of a swipe from the corner would go to the last view scrolled.
+          scrollTarget = nil
+        } else {
+          prepareFocus(at: p, in: window)
         }
-        pendingRightClick = nil
+      case .touchEnded:
         turnedWidget = false
-      case let .hold(p):
-        guard window is KioskPanel, WidgetFlip.shared.hold(at: dashboardPoint(p, in: window)) else { break }
-        pendingRightClick = nil
-        turnedWidget = true
-      case .pointerDown where turnedWidget, .pointerDrag where turnedWidget, .pointerUp where turnedWidget, .click where turnedWidget:
+      case .pointerDown where turnedWidget, .pointerDrag where turnedWidget, .pointerUp where turnedWidget,
+           .click where turnedWidget, .rightClick where turnedWidget, .scroll where turnedWidget:
         break
       case let .pointerDown(p, count):
         post(.leftMouseDown, at: p, clickCount: count, in: window)
@@ -47,7 +41,8 @@ final class PanelEventSink {
         post(.leftMouseDown, at: p, clickCount: count, in: window)
         post(.leftMouseUp, at: p, clickCount: count, in: window)
       case let .rightClick(p):
-        pendingRightClick = p
+        post(.rightMouseDown, at: p, clickCount: 1, in: window)
+        post(.rightMouseUp, at: p, clickCount: 1, in: window)
       case let .scroll(p, dx, dy, phase):
         if phase == .began {
           scrollTarget = hitView(at: p, in: window)
