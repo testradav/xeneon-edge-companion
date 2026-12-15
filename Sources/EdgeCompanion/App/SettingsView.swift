@@ -333,6 +333,7 @@ private struct WidgetSection: View {
     case .discord: DiscordSection(store: store)
     case .spotify: SpotifySection(store: store)
     case .smartThings: SmartThingsSection(store: store, options: options)
+    case .xFeed: XFeedSection(store: store, options: options)
     case .monitor, .temperatures, .chipClocks, .energy, .memoryPressure, .storage, .networkQuality, .activity, .batteryDetail, .diagnostics:
       MonitorSection(kind: slot.kind, options: options)
     case .cpu, .gpu, .memory, .network, .sensors, .battery, .system, .timer, .volume, .sleep, .homeTemperature: EmptyView()
@@ -387,6 +388,7 @@ extension WidgetKind {
     case .stocks: return tr("주식", "Stocks")
     case .homeTemperature: return tr("실내 온도", "Room temperature")
     case .smartThings: return "SmartThings"
+    case .xFeed: return tr("X 피드", "X feed")
     case .calendar: return tr("캘린더", "Calendar")
     case .web: return tr("웹페이지", "Web page")
     case .media: return tr("사진·영상", "Photo & video")

@@ -60,6 +60,7 @@ extension WidgetKind {
     case .clock, .weather, .stocks, .calendar, .web, .media, .terminal, .launcher, .aiUsage, .discord, .spotify: return true
     case .monitor, .temperatures, .chipClocks, .energy, .memoryPressure, .storage, .networkQuality, .activity, .batteryDetail, .diagnostics: return true
     case .smartThings: return true
+    case .xFeed: return true
     case .cpu, .gpu, .memory, .network, .sensors, .battery, .system, .timer, .volume, .sleep, .homeTemperature, .spacer: return false
     }
   }
@@ -84,6 +85,7 @@ private struct WidgetOwnSettings: View {
     case .discord: DiscordSettings(slotID: slot.id)
     case .spotify: SpotifySettings(slotID: slot.id)
     case .smartThings: SmartThingsSettings(slotID: slot.id, options: options)
+    case .xFeed: XFeedSettings(slotID: slot.id, options: options)
     case .monitor, .temperatures, .chipClocks, .energy, .memoryPressure, .storage, .networkQuality, .activity, .batteryDetail, .diagnostics:
       MonitorSettings(kind: slot.kind, options: options)
     default: EmptyView()
