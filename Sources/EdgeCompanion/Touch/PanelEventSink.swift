@@ -16,14 +16,70 @@ final class PanelEventSink {
   /// that rests a moment before moving should still scroll. The last point, and whether it has moved.
   private var settingsDrag: (last: CGPoint, moved: Bool)?
 
+  // TEMPORARY: what a touch on a widget's open settings did, logged as it ends, to find out why
+  // they don't scroll on the Edge.
+  private var trace: [String]?
+  private var traceScroll: NSScrollView?
+  private var traceStart: CGFloat = 0
+
+  private func note(_ s: String) {
+    if trace?.last != s { trace?.append(s) }
+  }
+
+  private func traceTarget() {
+    guard trace != nil else { return }
+    var chain: [String] = []
+    var v = scrollTarget
+    while let cur = v, chain.count < 5 {
+      chain.append(String(String(describing: type(of: cur)).prefix(32)))
+      v = cur.superview
+    }
+    traceScroll = scrollTarget?.enclosingScrollView
+    traceStart = traceScroll?.documentVisibleRect.minY ?? -1
+    let sizes = traceScroll.map { "doc \(Int($0.documentView?.frame.height ?? -1)) visible \(Int($0.documentVisibleRect.height))" } ?? "no scroll view"
+    note("target \(chain.isEmpty ? "none" : chain.joined(separator: "<")) (\(sizes))")
+  }
+
+  private func logTrace() {
+    guard let trace else { return }
+    let scroll = traceScroll, start = traceStart
+    let now = scroll?.documentVisibleRect.minY ?? -1
+    Log.info(.touch, "settings touch: \(trace.joined(separator: ", ")); offset \(Int(start)) -> \(Int(now))")
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+      Log.info(.touch, "settings touch, 0.8 s later: offset \(Int(scroll?.documentVisibleRect.minY ?? -1))")
+    }
+    self.trace = nil
+  }
+
+  private static func kind(_ a: GestureAction) -> String {
+    switch a {
+    case .touchBegan: return "began"
+    case .touchEnded: return "ended"
+    case .pointerDown: return "down"
+    case .pointerDrag: return "drag"
+    case .pointerUp: return "up"
+    case .click: return "click"
+    case .rightClick: return "rightClick"
+    case let .scroll(_, _, _, phase): return "scroll.\(phase)"
+    case let .momentum(_, _, _, phase): return "momentum.\(phase)"
+    }
+  }
+
   func handle(_ actions: [GestureAction], in window: NSWindow) {
     self.window = window
     for action in actions {
+      if case let .touchBegan(p) = action {
+        trace = isOnOpenSettings(p, in: window) ? [] : nil
+        traceScroll = nil
+      }
+      note(Self.kind(action))
+      if case .touchEnded = action { logTrace() }
       switch action {
       case let .touchBegan(p):
         // Turned as the finger lands, not on the lift.
         turnedWidget = window is KioskPanel && WidgetFlip.shared.touchCorner(at: dashboardPoint(p, in: window))
         if turnedWidget {
+          note("turned a page")
           // Or the momentum of a swipe from the corner would go to the last view scrolled.
           scrollTarget = nil
         } else {
@@ -38,6 +94,7 @@ final class PanelEventSink {
       case let .pointerDown(p, _) where isOnOpenSettings(p, in: window):
         settingsDrag = (p, false)
         scrollTarget = hitView(at: p, in: window)
+        traceTarget()
       case let .pointerDrag(p) where settingsDrag != nil:
         guard let drag = settingsDrag, p != drag.last else { break }
         scroll(dx: p.x - drag.last.x, dy: p.y - drag.last.y, scrollPhase: drag.moved ? .changed : .began, momentumPhase: nil, at: p)
@@ -63,6 +120,7 @@ final class PanelEventSink {
           scrollTarget = hitView(at: p, in: window)
           scrollTravel = (0, 0)
           scrollStart = p
+          traceTarget()
         }
         scrollTravel.dx += dx
         scrollTravel.dy += dy
