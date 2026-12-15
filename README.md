@@ -158,9 +158,12 @@ The menu bar menu shows the Edge and touch status, switches between dashboard mo
 display mode, applies color presets and opens Settings.
 
 - Moving a finger scrolls. Holding briefly and then moving drags. Holding still right-clicks.
-- Settings → Touch → Chirp on touch plays a short chirp each time a finger lands on the Edge, on the
-  dashboard or on another app. It comes out of the Mac's sound output, so the system volume and mute
-  apply; its own volume is beside it, with a button to hear it.
+- Settings → Touch → Sound on touch plays a short sound each time a finger lands on the Edge, on the
+  dashboard or on another app. There are seven: Tap, a soft fingertip on glass and the default; Tick,
+  like a phone keyboard; Click, like a mouse button; Pop, a soft bubble; Wood, a wood-block knock;
+  Glass, a light tap on a glass; and Chirp, the rising chirp of earlier versions. Choosing one plays
+  it. It comes out of the Mac's sound output, so the system volume and mute apply; its own volume is
+  beside it, with a button to hear it.
 - Swipe sideways on the dashboard to change pages. Widgets with dots at the bottom have their own
   pages; swipe on the widget or tap a dot.
 - Every dashboard widget has its bottom-right corner turned up like a page. Touch the corner and the
