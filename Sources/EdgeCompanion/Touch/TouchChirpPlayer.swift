@@ -2,8 +2,8 @@ import AVFoundation
 import CoreAudio
 import EdgeCore
 
-/// Plays `TouchChirp` each time a finger lands on the Edge, through the Mac's default output so it
-/// follows the system volume and mute.
+/// Plays the chosen `TouchChirp` sound each time a finger lands on the Edge, through the Mac's
+/// default output so it follows the system volume and mute.
 ///
 /// All audio work happens on one serial queue: a touch only hands it a block, so neither the HID
 /// thread nor the main thread ever waits on audio. The engine exists only while the option is on.
@@ -52,6 +52,7 @@ final class TouchChirpPlayer: @unchecked Sendable {
         if build() { wake() }
         Log.info(.touch, "chirp on")
       } else if let format {
+        // Another sound or volume: the next touch plays the new one.
         buffer = makeBuffer(format)
       }
     }
@@ -165,7 +166,7 @@ final class TouchChirpPlayer: @unchecked Sendable {
   }
 
   private func makeBuffer(_ format: AVAudioFormat) -> AVAudioPCMBuffer? {
-    let samples = TouchChirp.samples(sampleRate: format.sampleRate, volume: chirp.volume)
+    let samples = chirp.samples(sampleRate: format.sampleRate)
     let frames = AVAudioFrameCount(samples.count)
     guard frames > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames),
           let channel = buffer.floatChannelData?[0] else { return nil }
