@@ -165,17 +165,27 @@ private struct TouchTab: View {
       Section(tr("소리", "Sound")) {
         Toggle(tr("터치할 때 소리", "Sound on touch"), isOn: $store.settings.touchChirp.isOn)
         if store.settings.touchChirp.isOn {
-          Picker(tr("종류", "Type"), selection: touchSound) {
-            ForEach(TouchChirp.Style.allCases, id: \.self) { Text($0.title).tag($0) }
-          }
-          .pickerStyle(.segmented)
+          soundPicker(\.style, TouchChirp.Style.allCases, playing: [.touch], title: \.title)
+        }
+        Toggle(tr("페이지를 넘길 때 소리", "Sound on page turns"), isOn: $store.settings.touchChirp.pageIsOn)
+        if store.settings.touchChirp.pageIsOn {
+          soundPicker(\.pageStyle, TouchChirp.PageStyle.allCases, playing: [.nextPage], title: \.title)
+        }
+        Toggle(tr("위젯 설정을 열고 닫을 때 소리", "Sound on opening and closing widget settings"), isOn: $store.settings.touchChirp.optionsIsOn)
+        if store.settings.touchChirp.optionsIsOn {
+          soundPicker(\.optionsStyle, TouchChirp.OptionsStyle.allCases, playing: [.openOptions, .closeOptions], title: \.title)
+        }
+        if !store.settings.touchChirp.events.isEmpty {
           LabeledContent(tr("음량", "Volume")) {
             Slider(value: $store.settings.touchChirp.volume, in: 0.1 ... 1)
               .frame(width: 220)
             Text("\(Int((store.settings.touchChirp.volume * 100).rounded()))%").monospacedDigit().frame(width: 44)
-            Button { TouchChirpPlayer.shared.play() } label: { Image(systemName: "play.fill") }
-              .help(tr("들어 보기", "Play"))
+            Button { TouchChirpPlayer.shared.preview(TouchChirp.Event.allCases) } label: { Image(systemName: "play.fill") }
+              .help(tr("켜 둔 소리를 차례로 들어 보기", "Play the sounds that are on, in turn"))
           }
+          Text(tr("▶ 버튼으로 듣는 순서: ", "▶ plays in turn: ") + store.settings.touchChirp.events.map(\.title).joined(separator: ", "))
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
       }
       Section {
@@ -192,13 +202,17 @@ private struct TouchTab: View {
 
   /// Choosing a sound plays it once, so they are easy to compare. The player takes the new setting
   /// before it plays: both go through its queue, the setting first.
-  private var touchSound: Binding<TouchChirp.Style> {
-    Binding {
-      store.settings.touchChirp.style
-    } set: { style in
-      store.settings.touchChirp.style = style
-      TouchChirpPlayer.shared.play()
+  private func soundPicker<Style: Hashable>(_ style: WritableKeyPath<TouchChirp, Style>, _ all: [Style],
+                                            playing events: [TouchChirp.Event], title: KeyPath<Style, String>) -> some View {
+    Picker(tr("종류", "Type"), selection: Binding {
+      store.settings.touchChirp[keyPath: style]
+    } set: {
+      store.settings.touchChirp[keyPath: style] = $0
+      TouchChirpPlayer.shared.preview(events)
+    }) {
+      ForEach(all, id: \.self) { Text($0[keyPath: title]).tag($0) }
     }
+    .pickerStyle(.segmented)
   }
 
   private var status: String {
@@ -225,6 +239,38 @@ extension TouchChirp.Style {
     case .wood: return tr("나무", "Wood")
     case .glass: return tr("유리", "Glass")
     case .chirp: return tr("새소리", "Chirp")
+    }
+  }
+}
+
+extension TouchChirp.PageStyle {
+  var title: String {
+    switch self {
+    case .swish: return tr("휙", "Swish")
+    case .slide: return tr("스윽", "Slide")
+    case .paper: return tr("종이", "Paper")
+    }
+  }
+}
+
+extension TouchChirp.OptionsStyle {
+  var title: String {
+    switch self {
+    case .page: return tr("책장", "Page")
+    case .swoosh: return tr("바람", "Swoosh")
+    case .notes: return tr("음표", "Notes")
+    }
+  }
+}
+
+extension TouchChirp.Event {
+  var title: String {
+    switch self {
+    case .touch: return tr("터치", "touch")
+    case .nextPage: return tr("다음 페이지", "next page")
+    case .previousPage: return tr("이전 페이지", "previous page")
+    case .openOptions: return tr("설정 열기", "settings opening")
+    case .closeOptions: return tr("설정 닫기", "settings closing")
     }
   }
 }

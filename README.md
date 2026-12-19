@@ -162,8 +162,16 @@ display mode, applies color presets and opens Settings.
   dashboard or on another app. There are seven: Tap, a soft fingertip on glass and the default; Tick,
   like a phone keyboard; Click, like a mouse button; Pop, a soft bubble; Wood, a wood-block knock;
   Glass, a light tap on a glass; and Chirp, the rising chirp of earlier versions. Choosing one plays
-  it. It comes out of the Mac's sound output, so the system volume and mute apply; its own volume is
-  beside it, with a button to hear it.
+  it.
+- Two more sounds there go with what moves on the dashboard. Sound on page turns plays as a swipe or a
+  tap on the dots turns the page, rising for the next page and falling for the previous one: Swish, a
+  soft swish of air and the default; Slide, a smooth low glide; or Paper, a page's rustle. Sound on
+  opening and closing widget settings plays a pair, one as a widget turns over to its settings and a
+  softer one as it turns back: Page, a large sheet of paper turning, the default; Swoosh, a breath of
+  air rising and falling; or Notes, two soft notes going up and down. Nothing sounds when no page turns
+  or when the page is changed in Settings. If you already had the touch sound on, both start on.
+- All the sounds come out of the Mac's sound output, so the system volume and mute apply. They share one
+  volume of their own, with a button that plays those that are on, one after another.
 - Swipe sideways on the dashboard to change pages. Widgets with dots at the bottom have their own
   pages; swipe on the widget or tap a dot.
 - Every dashboard widget has its bottom-right corner turned up like a page. Touch the corner and the

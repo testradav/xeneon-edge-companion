@@ -101,6 +101,8 @@ struct DashboardView: View {
     guard !pages.isEmpty else { return }
     let next = min(max(target, 0), pages.count - 1)
     let current = index(in: pages)
+    // Only a finger or a click gets here: a swipe, a dot or the alarm banner.
+    TouchChirpPlayer.shared.play(.turningPage(from: current, to: target, of: pages.count))
     guard next != current else { return }
     forward = next > current
     // Commit the new direction before removing the old page, which owns its previous transition.

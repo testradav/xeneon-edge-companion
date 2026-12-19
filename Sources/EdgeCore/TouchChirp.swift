@@ -1,19 +1,33 @@
 import Foundation
 
-/// The short sound that can play each time a finger lands on the Edge, and the user's setting for it.
+/// The short sounds the Edge can make, and the user's settings for them: one each time a finger lands
+/// on it, one as the dashboard's page turns, and a pair as a widget turns over to its options and back.
 public struct TouchChirp: Codable, Equatable, Sendable {
+  /// Whether a finger landing sounds.
   public var isOn = false
-  /// 0 to 1, under the Mac's own output volume.
+  /// 0 to 1, under the Mac's own output volume. All the sounds share it.
   public var volume = 0.5
   public var style = Style.tap
+  /// Whether turning the dashboard's page sounds.
+  public var pageIsOn = false
+  public var pageStyle = PageStyle.swish
+  /// Whether a widget turning over to its options, and back, sounds.
+  public var optionsIsOn = false
+  public var optionsStyle = OptionsStyle.page
 
-  public init(isOn: Bool = false, volume: Double = 0.5, style: Style = .tap) {
+  public init(isOn: Bool = false, volume: Double = 0.5, style: Style = .tap,
+              pageIsOn: Bool = false, pageStyle: PageStyle = .swish,
+              optionsIsOn: Bool = false, optionsStyle: OptionsStyle = .page) {
     self.isOn = isOn
     self.volume = Self.clamped(volume)
     self.style = style
+    self.pageIsOn = pageIsOn
+    self.pageStyle = pageStyle
+    self.optionsIsOn = optionsIsOn
+    self.optionsStyle = optionsStyle
   }
 
-  private enum CodingKeys: String, CodingKey { case isOn, volume, style }
+  private enum CodingKeys: String, CodingKey { case isOn, volume, style, pageIsOn, pageStyle, optionsIsOn, optionsStyle }
 
   public init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -22,6 +36,11 @@ public struct TouchChirp: Codable, Equatable, Sendable {
     volume = Self.clamped(v(.volume, volume))
     // Settings from before there was a choice have no style, and get the default rather than the chirp.
     style = v(.style, style)
+    // Settings from when only touches sounded: whoever wanted that sound gets the others too.
+    pageIsOn = v(.pageIsOn, isOn)
+    pageStyle = v(.pageStyle, pageStyle)
+    optionsIsOn = v(.optionsIsOn, isOn)
+    optionsStyle = v(.optionsStyle, optionsStyle)
   }
 
   static func clamped(_ volume: Double) -> Double { volume.isFinite ? min(max(volume, 0), 1) : 0 }
@@ -57,9 +76,15 @@ extension TouchChirp {
   /// The loudest sample at full volume, low enough that two overlapping sounds can't clip.
   public static let fullPeak = 0.5
 
-  /// The chosen sound at the chosen volume.
-  public func samples(sampleRate: Double) -> [Float] {
-    style.samples(sampleRate: sampleRate, volume: volume)
+  /// The chosen sound for `event` at the chosen volume, on or not.
+  public func samples(for event: Event, sampleRate: Double) -> [Float] {
+    switch event {
+    case .touch: style.samples(sampleRate: sampleRate, volume: volume)
+    case .nextPage: pageStyle.samples(forward: true, sampleRate: sampleRate, volume: volume)
+    case .previousPage: pageStyle.samples(forward: false, sampleRate: sampleRate, volume: volume)
+    case .openOptions: optionsStyle.samples(opening: true, sampleRate: sampleRate, volume: volume)
+    case .closeOptions: optionsStyle.samples(opening: false, sampleRate: sampleRate, volume: volume)
+    }
   }
 
   /// Whether a batch of gestures has a finger landing in it. Only that sounds: not drags, scrolls,
@@ -99,18 +124,7 @@ extension TouchChirp.Style {
   /// sample is `level` × `TouchChirp.fullPeak` × `volume` (0 to 1). Noise comes from a fixed seed, so
   /// the same arguments always give the same samples.
   public func samples(sampleRate: Double, volume: Double) -> [Float] {
-    guard sampleRate.isFinite, sampleRate > 0 else { return [] }
-    let count = Int((sampleRate * duration).rounded())
-    guard count > 1 else { return [] }
-    let silence = [Float](repeating: 0, count: count)
-    let peak = TouchChirp.fullPeak * level * TouchChirp.clamped(volume)
-    guard peak > 0 else { return silence }
-    var sound = Sound(count: count, rate: sampleRate)
-    make(&sound)
-    let top = sound.wave.map(abs).max() ?? 0
-    guard top > 0 else { return silence }
-    let scale = peak / top
-    return sound.wave.map { Float(min(max($0 * scale, -peak), peak)) }
+    Sound.samples(duration: duration, level: level, sampleRate: sampleRate, volume: volume, make: make)
   }
 
   private func make(_ s: inout Sound) {
@@ -161,13 +175,36 @@ extension TouchChirp.Style {
 
 /// A sound being put together before it is scaled to its peak. Each part rises from zero on a
 /// raised cosine from its start, and `fadeOut` brings the whole to exactly zero at the last sample.
-private struct Sound {
+struct Sound {
   let rate: Double
   var wave: [Double]
 
   init(count: Int, rate: Double) {
     self.rate = rate
     wave = [Double](repeating: 0, count: count)
+  }
+
+  /// What `make` puts together over `duration` seconds, its loudest sample scaled to `level` ×
+  /// `TouchChirp.fullPeak` × `volume` (0 to 1). With `strength`, that is only the limit: it is scaled
+  /// to `strength` × `volume` root mean square, which follows loudness better for sounds that last.
+  static func samples(duration: Double, level: Double = 1, strength: Double? = nil, sampleRate: Double, volume: Double,
+                      make: (inout Sound) -> Void) -> [Float] {
+    guard sampleRate.isFinite, sampleRate > 0 else { return [] }
+    let count = Int((sampleRate * duration).rounded())
+    guard count > 1 else { return [] }
+    let silence = [Float](repeating: 0, count: count)
+    let peak = TouchChirp.fullPeak * level * TouchChirp.clamped(volume)
+    guard peak > 0 else { return silence }
+    var sound = Sound(count: count, rate: sampleRate)
+    make(&sound)
+    let top = sound.wave.map(abs).max() ?? 0
+    guard top > 0 else { return silence }
+    var scale = peak / top
+    if let strength {
+      let mean = sound.wave.reduce(0) { $0 + $1 * $1 } / Double(count)
+      scale = min(scale, strength * TouchChirp.clamped(volume) / mean.squareRoot())
+    }
+    return sound.wave.map { Float(min(max($0 * scale, -peak), peak)) }
   }
 
   /// A sine dying away by e every `decay` seconds, from `start`. With `target`, its pitch moves from
@@ -236,7 +273,7 @@ private struct Sound {
 }
 
 /// SplitMix64: small, fast and the same everywhere, so a seed always gives the same noise.
-private struct Noise {
+struct Noise {
   var state: UInt64
 
   init(seed: UInt64) { state = seed }
@@ -253,11 +290,14 @@ private struct Noise {
 }
 
 /// A two-pole band-pass with 0 dB at its center (the Audio EQ Cookbook's).
-private struct BandPass {
-  private let b0: Double, a1: Double, a2: Double
+struct BandPass {
+  private var b0 = 0.0, a1 = 0.0, a2 = 0.0
   private var x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0
 
-  init(center: Double, q: Double, rate: Double) {
+  init(center: Double, q: Double, rate: Double) { tune(to: center, q: q, rate: rate) }
+
+  /// Moves the band while the filter runs.
+  mutating func tune(to center: Double, q: Double, rate: Double) {
     let w = 2 * Double.pi * min(center, rate * 0.45) / rate
     let alpha = sin(w) / (2 * q)
     let a0 = 1 + alpha

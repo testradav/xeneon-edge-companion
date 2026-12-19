@@ -105,7 +105,7 @@ import Testing
       }
     }
     let wood = TouchChirp(isOn: true, volume: 0.3, style: .wood)
-    #expect(wood.samples(sampleRate: 48_000) == Style.wood.samples(sampleRate: 48_000, volume: 0.3))
+    #expect(wood.samples(for: .touch, sampleRate: 48_000) == Style.wood.samples(sampleRate: 48_000, volume: 0.3))
   }
 
   @Test func theStylesSoundDifferent() {
@@ -195,17 +195,22 @@ import Testing
     #expect(old.touchChirp == TouchChirp())
   }
 
+  /// What settings saved with only the touch sound, and it on, come to: the other sounds are on too.
+  private func touchOnly(volume: Double = 0.5, style: Style = .tap) -> TouchChirp {
+    TouchChirp(isOn: true, volume: volume, style: style, pageIsOn: true, optionsIsOn: true)
+  }
+
   @Test func settingsFromBeforeTheStylesKeepTheirChoicesAndGetTheTap() throws {
     let chirp = try decode(#"{"isOn":true,"volume":0.8}"#)
-    #expect(chirp == TouchChirp(isOn: true, volume: 0.8, style: .tap))
+    #expect(chirp == touchOnly(volume: 0.8))
     let old = try JSONDecoder().decode(Settings.self, from: Data(#"{"touchEnabled":true,"touchChirp":{"isOn":true,"volume":0.35}}"#.utf8))
-    #expect(old.touchChirp == TouchChirp(isOn: true, volume: 0.35, style: .tap))
+    #expect(old.touchChirp == touchOnly(volume: 0.35))
   }
 
   @Test func anUnknownStyleIsTheTap() throws {
-    #expect(try decode(#"{"isOn":true,"volume":0.3,"style":"kazoo"}"#) == TouchChirp(isOn: true, volume: 0.3, style: .tap))
-    #expect(try decode(#"{"isOn":true,"style":7}"#) == TouchChirp(isOn: true, style: .tap))
-    #expect(try decode(#"{"isOn":true,"style":null}"#) == TouchChirp(isOn: true, style: .tap))
+    #expect(try decode(#"{"isOn":true,"volume":0.3,"style":"kazoo"}"#) == touchOnly(volume: 0.3))
+    #expect(try decode(#"{"isOn":true,"style":7}"#) == touchOnly())
+    #expect(try decode(#"{"isOn":true,"style":null}"#) == touchOnly())
     #expect(try JSONDecoder().decode([Style].self, from: Data(#"["wood","Wood",""]"#.utf8)) == [.wood, .tap, .tap])
   }
 
@@ -219,8 +224,8 @@ import Testing
   }
 
   @Test func decodesLeniently() throws {
-    #expect(try decode(#"{"isOn":true}"#) == TouchChirp(isOn: true, volume: 0.5))
-    #expect(try decode(#"{"isOn":true,"volume":0.8,"style":"glass"}"#) == TouchChirp(isOn: true, volume: 0.8, style: .glass))
+    #expect(try decode(#"{"isOn":true}"#) == touchOnly())
+    #expect(try decode(#"{"isOn":true,"volume":0.8,"style":"glass"}"#) == touchOnly(volume: 0.8, style: .glass))
     #expect(try decode(#"{"volume":7}"#).volume == 1)
     #expect(try decode(#"{"volume":-2}"#).volume == 0)
     #expect(try decode(#"{"isOn":"yes","volume":"loud","future":1}"#) == TouchChirp())
