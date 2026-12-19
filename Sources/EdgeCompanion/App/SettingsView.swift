@@ -173,7 +173,7 @@ private struct TouchTab: View {
             Slider(value: $store.settings.touchChirp.volume, in: 0.1 ... 1)
               .frame(width: 220)
             Text("\(Int((store.settings.touchChirp.volume * 100).rounded()))%").monospacedDigit().frame(width: 44)
-            Button { TouchChirpPlayer.shared.play() } label: { Image(systemName: "play.fill") }
+            Button { TouchChirpPlayer.shared.play(.touch) } label: { Image(systemName: "play.fill") }
               .help(tr("들어 보기", "Play"))
           }
         }
@@ -197,7 +197,7 @@ private struct TouchTab: View {
       store.settings.touchChirp.style
     } set: { style in
       store.settings.touchChirp.style = style
-      TouchChirpPlayer.shared.play()
+      TouchChirpPlayer.shared.play(.touch)
     }
   }
 

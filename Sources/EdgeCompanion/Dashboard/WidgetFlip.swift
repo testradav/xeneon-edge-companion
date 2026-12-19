@@ -26,7 +26,7 @@ final class WidgetFlip: ObservableObject {
     self.gridSize = gridSize
     self.orientation = orientation
     // Moved to another page, removed, or the page was turned.
-    if let slotID, !page.slots.contains(where: { $0.id == slotID }) { close() }
+    if let slotID, !page.slots.contains(where: { $0.id == slotID }) { close(silently: true) }
   }
 
   /// A finger landing at `point`, in the dashboard's top-left coordinates. True when it was on the
@@ -54,11 +54,14 @@ final class WidgetFlip: ObservableObject {
     guard slot.id != slotID else { return close() }
     // The terminal would go on taking what is typed behind its settings.
     if slot.kind == .terminal { Self.releaseKeyboard() }
+    TouchChirpPlayer.shared.play(.turningWidget(from: slotID, to: slot.id))
     withAnimation(Self.turn) { slotID = slot.id }
   }
 
-  func close() {
+  /// Silently when the widget isn't turned back but goes with its page, which has a sound of its own.
+  func close(silently: Bool = false) {
     guard slotID != nil else { return }
+    if !silently { TouchChirpPlayer.shared.play(.turningWidget(from: slotID, to: nil)) }
     if Self.panel?.firstResponder is NSTextView { Self.releaseKeyboard() }
     withAnimation(Self.turn) { slotID = nil }
   }
