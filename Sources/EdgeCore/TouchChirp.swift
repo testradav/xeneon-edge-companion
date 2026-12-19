@@ -267,7 +267,7 @@ struct Sound {
   }
 
   /// 0 at the start, up to 1 over `rise` seconds on a raised cosine.
-  private static func onset(_ t: Double, _ rise: Double) -> Double {
+  static func onset(_ t: Double, _ rise: Double) -> Double {
     t < rise ? 0.5 * (1 - cos(Double.pi * t / rise)) : 1
   }
 }

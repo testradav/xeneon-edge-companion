@@ -249,6 +249,8 @@ extension TouchChirp.PageStyle {
     case .swish: return tr("휙", "Swish")
     case .slide: return tr("스윽", "Slide")
     case .paper: return tr("종이", "Paper")
+    case .blip: return tr("블립", "Blip")
+    case .data: return tr("데이터", "Data")
     }
   }
 }
@@ -259,6 +261,8 @@ extension TouchChirp.OptionsStyle {
     case .page: return tr("책장", "Page")
     case .swoosh: return tr("바람", "Swoosh")
     case .notes: return tr("음표", "Notes")
+    case .servo: return tr("서보", "Servo")
+    case .switch: return tr("스위치", "Switch")
     }
   }
 }
