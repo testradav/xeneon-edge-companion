@@ -14,22 +14,32 @@ import Testing
     let duration: Double
     /// How long it may last, in seconds.
     let length: ClosedRange<Double>
+    /// Whether it is one of the short electronic ones, which strike instead of swelling.
+    let isTech: Bool
     /// Whether it rises: to the next page, or to open.
     let rises: Bool
     let samples: (_ rate: Double, _ volume: Double) -> [Float]
   }
 
   private let rates = [44_100.0, 48_000, 96_000]
+  private static let techPages: Set<PageStyle> = [.blip, .data]
+  private static let techOptions: Set<OptionsStyle> = [.servo, .switch]
+  private static let techLength = 0.05 ... 0.14
+
   private let cases: [Case] = PageStyle.allCases.flatMap { style in
-    [true, false].map { forward in
-      Case(name: "\(style) \(forward ? "next" : "previous")", duration: style.duration, length: 0.12 ... 0.35, rises: forward) {
+    let isTech = techPages.contains(style)
+    return [true, false].map { forward in
+      Case(name: "\(style) \(forward ? "next" : "previous")", duration: style.duration,
+           length: isTech ? techLength : 0.2 ... 0.35, isTech: isTech, rises: forward) {
         style.samples(forward: forward, sampleRate: $0, volume: $1)
       }
     }
   } + OptionsStyle.allCases.flatMap { style in
-    [true, false].map { opening in
+    let isTech = techOptions.contains(style)
+    return [true, false].map { opening in
       // No longer than a widget takes to turn over, WidgetFlip.duration.
-      Case(name: "\(style) \(opening ? "open" : "close")", duration: style.duration, length: 0.2 ... 0.7, rises: opening) {
+      Case(name: "\(style) \(opening ? "open" : "close")", duration: style.duration,
+           length: isTech ? techLength : 0.2 ... 0.7, isTech: isTech, rises: opening) {
         style.samples(opening: opening, sampleRate: $0, volume: $1)
       }
     }
@@ -44,7 +54,8 @@ import Testing
   }
 
   @Test func everySoundLastsAsLongAsItShould() {
-    #expect(cases.count == 12)
+    #expect(cases.count == 20)
+    #expect(PageStyle.allCases.count == 5 && OptionsStyle.allCases.count == 5)
     for c in cases {
       #expect(c.length.contains(c.duration), "\(c.name)")
       for rate in rates {
@@ -63,10 +74,29 @@ import Testing
         let s = c.samples(rate, 1)
         #expect(s.first == 0, "\(c.name) at \(rate)")
         #expect(s.last == 0, "\(c.name) at \(rate)")
-        // No click: the first and last half millisecond hardly rise above it.
+        // No click: the first and last half millisecond hardly rise above it. The electronic ones start
+        // crisply, but have no step either.
         let edge = Int(rate / 2_000)
-        #expect(peak(Array(s.prefix(edge))) < peak(s) * 0.05, "\(c.name) at \(rate)")
+        #expect(peak(Array(s.prefix(c.isTech ? 2 : edge))) < peak(s) * 0.05, "\(c.name) at \(rate)")
         #expect(peak(Array(s.suffix(edge))) < peak(s) * 0.05, "\(c.name) at \(rate)")
+      }
+    }
+  }
+
+  @Test func theElectronicSoundsAreShortCrispAndNotShrill() {
+    #expect(cases.filter(\.isTech).count == 8)
+    let shortest = cases.filter { !$0.isTech }.map(\.duration).min() ?? 0
+    for c in cases where c.isTech {
+      #expect(c.duration < shortest * 0.7, "\(c.name)")
+      for rate in rates {
+        let s = c.samples(rate, 1)
+        let half = s.firstIndex { abs($0) >= peak(s) / 2 } ?? s.count
+        #expect(Double(half) / rate < 0.003, "\(c.name) at \(rate)")
+        // Two crossings a cycle, over each half of it.
+        for part in [s[..<(s.count / 2)], s[(s.count / 2)...]] {
+          let pitch = crossings(part) * rate / 2
+          #expect(pitch > 350 && pitch < 2_000, "\(c.name) at \(rate): \(pitch) Hz")
+        }
       }
     }
   }
@@ -218,6 +248,11 @@ import Testing
     #expect(try decode(#"{"pageStyle":"kazoo","optionsStyle":3}"#) == TouchChirp())
     #expect(try decode(#"{"pageStyle":null,"optionsStyle":"Notes"}"#) == TouchChirp())
     #expect(try decode(#"{"pageStyle":"paper","optionsStyle":"notes"}"#) == TouchChirp(pageStyle: .paper, optionsStyle: .notes))
+  }
+
+  @Test func savedStylesKeepTheirNames() {
+    #expect(PageStyle.allCases.map(\.rawValue) == ["swish", "slide", "paper", "blip", "data"])
+    #expect(OptionsStyle.allCases.map(\.rawValue) == ["page", "swoosh", "notes", "servo", "switch"])
   }
 
   @Test func everySettingRoundTrips() throws {

@@ -1,8 +1,9 @@
 import Foundation
 
 // The sounds of things moving on the dashboard: its page turning, and a widget turning over to its
-// options and back. Like the touch sounds in TouchChirp.swift they are made here sample by sample, but
-// they swell and fade with the motion they go with instead of striking.
+// options and back. Like the touch sounds in TouchChirp.swift they are made here sample by sample. Most
+// swell and fade with the motion they go with instead of striking; the last two of each kind are short
+// electronic ones that only mark it.
 
 extension TouchChirp {
   /// What can make a sound, in the order Settings plays them.
@@ -49,6 +50,10 @@ extension TouchChirp {
     case slide
     /// The rustle of a page.
     case paper
+    /// A tight synth blip that snaps to a second pitch.
+    case blip
+    /// A burst of four tiny blips, stepping through their pitches like data.
+    case data
 
     /// A missing or unknown style, such as one from a later version, is the default.
     public init(from decoder: Decoder) throws {
@@ -66,6 +71,10 @@ extension TouchChirp {
     case swoosh
     /// Two soft notes.
     case notes
+    /// The short electric zip of a small motor.
+    case servo
+    /// A digital switch: two clicks, the second with a little pitch to it.
+    case `switch`
 
     /// A missing or unknown style, such as one from a later version, is the default.
     public init(from decoder: Decoder) throws {
@@ -82,16 +91,20 @@ extension TouchChirp.PageStyle {
     case .swish: 0.26
     case .slide: 0.22
     case .paper: 0.3
+    case .blip: 0.07
+    case .data: 0.12
     }
   }
 
-  /// The root mean square at full volume, set so each comes out about as loud as the tap. Lasting ten
-  /// times as long, they need far less than its peak.
+  /// The root mean square at full volume, set so each comes out about as loud as the tap. Lasting up to
+  /// ten times as long, they need far less than its peak.
   var strength: Double {
     switch self {
     case .swish: 0.028
     case .slide: 0.054
     case .paper: 0.026
+    case .blip: 0.06
+    case .data: 0.05
     }
   }
 
@@ -102,7 +115,7 @@ extension TouchChirp.PageStyle {
     Sound.samples(duration: duration, strength: strength, sampleRate: sampleRate, volume: volume) { make(&$0, forward: forward) }
   }
 
-  /// All are loudest as the page moves fastest, halfway over.
+  /// The first three are loudest as the page moves fastest, halfway over.
   private func make(_ s: inout Sound, forward: Bool) {
     func glide(_ low: Double, _ high: Double) -> Sound.Glide { forward ? .init(low, high) : .init(high, low) }
     switch self {
@@ -117,6 +130,23 @@ extension TouchChirp.PageStyle {
       // Many small crackles as the sheet bends, over the air it moves.
       s.rustle(glide(1_900, 5_800), q: 1.1, crackles: 46, decay: 0.0035, seed: 0x9A9E) { Sound.swell($0, peak: 0.45) }
       s.rush(glide(800, 2_400), q: 1, amplitude: 0.3, seed: 0x9A9F) { Sound.swell($0, peak: 0.5) }
+    case .blip:
+      // Two pitches, struck one after the other in a single tone that snaps across.
+      let (first, second) = forward ? (640.0, 1_120.0) : (1_120.0, 640.0)
+      let step = 0.026
+      s.synth(edge: 0.5) { t in
+        t < step ? first : second + (first - second) * exp(-(t - step) / 0.0012)
+      } level: { t in
+        0.8 * Sound.strike(t, rise: 0.001, decay: 0.014) + Sound.strike(t - step, rise: 0.0015, decay: 0.014)
+      }
+      s.fadeOut(0.015)
+    case .data:
+      // Each blip keeps to one pitch, and the last is held a little longer.
+      let pitches = [600.0, 830, 1_140, 1_570]
+      for (k, pitch) in (forward ? pitches : pitches.reversed()).enumerated() {
+        let length = k == pitches.count - 1 ? 0.03 : 0.019
+        s.synth(edge: 0.25) { _ in pitch } level: { t in Sound.pulse(t - Double(k) * 0.029, lasting: length, edge: 0.003) }
+      }
     }
   }
 }
@@ -129,6 +159,8 @@ extension TouchChirp.OptionsStyle {
     case .page: 0.6
     case .swoosh: 0.48
     case .notes: 0.42
+    case .servo: 0.13
+    case .switch: 0.095
     }
   }
 
@@ -138,6 +170,8 @@ extension TouchChirp.OptionsStyle {
     case .page: 0.024
     case .swoosh: 0.03
     case .notes: 0.036
+    case .servo: 0.05
+    case .switch: 0.05
     }
     return opening ? strength : strength * 0.8
   }
@@ -167,6 +201,20 @@ extension TouchChirp.OptionsStyle {
       s.note(notes.0, decay: 0.07, at: 0)
       s.note(notes.1, decay: 0.09, at: 0.13)
       s.fadeOut(0.08)
+    case .servo:
+      // The motor runs up, or down, and holds for a moment as it arrives.
+      let pitch = glide(460, 1_250)
+      s.synth(edge: 0.15, buzz: 1.1) { t in pitch(min(t / 0.1, 1)) } level: { t in Sound.pulse(t, lasting: 0.13, edge: 0.002) }
+      s.fadeOut(0.045)
+    case .switch:
+      // Each click drops to its pitch within a millisecond; the second rings on for a moment.
+      func click(_ pitch: Double, decay: Double, amplitude: Double, at start: Double) {
+        s.ring(pitch * 2, settlingTo: pitch, settle: 0.0008, decay: decay, amplitude: amplitude, rise: 0.0006, at: start)
+        s.ring(pitch * 2, decay: decay / 3, amplitude: amplitude * 0.3, rise: 0.0006, at: start)
+      }
+      click(opening ? 780 : 1_500, decay: 0.004, amplitude: 1, at: 0)
+      click(opening ? 1_500 : 780, decay: 0.011, amplitude: 0.8, at: 0.045)
+      s.fadeOut(0.02)
     }
   }
 }
@@ -234,6 +282,28 @@ extension Sound {
   mutating func note(_ frequency: Double, decay: Double, at start: Double) {
     ring(frequency, decay: decay, rise: 0.008, at: start)
     ring(frequency * 2, decay: decay * 0.5, amplitude: 0.18, rise: 0.008, at: start)
+  }
+
+  /// A clean electronic tone, its pitch in hertz and its loudness given for each moment in seconds. `edge`
+  /// adds that share of a square wave's third and fifth harmonics, and no higher ones, which could fold
+  /// back at low sample rates. `buzz` swings the phase by that many radians at a quarter of the pitch, like
+  /// a small motor.
+  mutating func synth(edge: Double = 0, buzz: Double = 0, pitch: (Double) -> Double, level: (Double) -> Double) {
+    var phase = 0.0
+    for i in wave.indices {
+      let t = Double(i) / rate
+      let swung = phase + buzz * sin(phase / 4)
+      wave[i] += level(t) * (sin(swung) + edge * (sin(3 * swung) / 3 + sin(5 * swung) / 5))
+      phase += 2 * Double.pi * pitch(t) / rate
+    }
+  }
+
+  /// Struck at `t` = 0 and dying away by e every `decay` seconds.
+  static func strike(_ t: Double, rise: Double, decay: Double) -> Double { t < 0 ? 0 : onset(t, rise) * exp(-t / decay) }
+
+  /// On for `length` seconds from `t` = 0, rising and falling over `edge` seconds of that.
+  static func pulse(_ t: Double, lasting length: Double, edge: Double) -> Double {
+    t <= 0 || t >= length ? 0 : onset(min(t, length - t), edge)
   }
 
   /// White noise through two band-passes in a row, which leave less hiss above the band than one, their
