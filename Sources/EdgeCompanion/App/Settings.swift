@@ -340,7 +340,7 @@ struct AppSettings: Codable, Equatable {
   var scrollSpeed = 1.0
   var momentumScrolling = true
   var restoreCursorAfterTouch = true
-  /// A short sound each time a finger lands on the Edge.
+  /// Short sounds as a finger lands on the Edge, its page turns and a widget turns over.
   var touchChirp = TouchChirp()
 
   // Edge as a dedicated surface

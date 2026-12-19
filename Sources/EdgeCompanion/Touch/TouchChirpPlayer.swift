@@ -166,7 +166,7 @@ final class TouchChirpPlayer: @unchecked Sendable {
   }
 
   private func makeBuffer(_ format: AVAudioFormat) -> AVAudioPCMBuffer? {
-    let samples = chirp.samples(sampleRate: format.sampleRate)
+    let samples = chirp.samples(for: .touch, sampleRate: format.sampleRate)
     let frames = AVAudioFrameCount(samples.count)
     guard frames > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames),
           let channel = buffer.floatChannelData?[0] else { return nil }
